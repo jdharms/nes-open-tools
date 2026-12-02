@@ -278,8 +278,8 @@ mirroring arrived a month into the site, and the fit's one skill per player cann
 a player's form. `golf-ratings estimate` reports the paired test each time.
 
 The model gains one term. The gap between two players is wider on harder holes: a hole
-one expected stroke harder separates players by about 44% more (gamma, 0.443 on the
-2026-11-17 database). Each hole therefore has a spread factor, and the model is
+one expected stroke harder separates players by about 26% more (gamma, 0.26, fitted on
+the daily rounds; see Fitting). Each hole therefore has a spread factor, and the model is
 
 ```
 strokes = rating(hole) + spread(hole) * index(player) / 18 + luck
@@ -288,9 +288,9 @@ spread(hole) = 1 + gamma * (rating(hole) - mean par of the reference holes)
 
 where a hole's rating is what an index-0 player is expected to take on it (The
 reference). Summed over 18 holes this is golf's own pair of ratings: the course rating is
-the sum of the hole ratings, and slope is the mean spread factor. From the 2026-11-12 fit,
-measured against the field rather than the reference holes, a par 54 short course has a
-slope near 0.65 and a hard full course near 1.25. The model is `golf/ratings/model.py`.
+the sum of the hole ratings, and slope is the mean spread factor. At gamma 0.26 a par 54
+short course has a slope near 0.75 to 0.8 and a hard full course near 1.15. The model is
+`golf/ratings/model.py`.
 
 An error in a course rating moves every player's handicap equally, so it cancels in every
 comparison between players and shows only in scores against one's own handicap. An error
@@ -344,19 +344,27 @@ averaged, with no wind.
 - **The estimate runs to convergence**, every parameter estimated together, by
   expectation-maximization (EM). The 2026-11-10 fit stopped at its 500-iteration cap, and
   the backtest's gamma was fitted on penalties from a fit without it.
+- **Gamma is the competitive field's** (jdharms, 2026-12-02; ADR 0037). The variances
+  are estimated on every round, and gamma alone is then fitted to predict the daily
+  rounds' hole scores, with the ratings still fitted on every round. Across every round
+  the site holds, players up to index +45 make spread climb steeply with difficulty, by
+  blowups on long holes; the daily field, from about -16 to +15, separates much more
+  evenly across pars, and slope is for that field. On the 2026-12-02 database gamma is
+  0.258 on the daily rounds and 0.378 on every round; the parameters file holds 0.26.
+  At 0.26 a par 3 course's slope matches how far its field actually separated, as full
+  courses' do; at 0.443 the 2026-11-27 par 3 Friday rated at 0.64 and played as 0.86.
 - **It reports how certain gamma is**, by refitting on players resampled with
-  replacement. On the 2026-11-17 database gamma is 0.443, and across 100 resampled
-  rosters 90% fall between 0.35 and the search's ceiling of 0.95: it is the soft number.
-  The backtest's fairness moves with it: at the steady state the stronger player takes
-  58% of net matches at 0.30, 55% at 0.443 and 49% at 0.60. The first two are within the
-  noise; past about 0.6 the allowance would need revisiting.
+  replacement; on the 2026-12-02 database, across 40 resampled rosters on every round,
+  90% fall between 0.29 and 0.59: it is the soft number.
 - **Players improving.** The fit gives each player one skill for all time, so an
   improving player's early rounds make the holes they played look harder. Before choosing
   a model, the single skill is compared with a skill per player per month, or one that
   drifts, by how much the course ratings of real seeds move: a few tenths of a stroke
   keeps the single skill, a stroke or more adopts the other. On the 2026-11-17 database
-  a month's skill varies 0.13 strokes a hole about the player's and moves live seeds'
-  course ratings 0.19 on average and 0.80 at most, so the single skill stays. Decaying
+  a month's skill varied 0.13 strokes a hole about the player's and moved live seeds'
+  course ratings 0.19 on average and 0.80 at most, so the single skill stayed. On the
+  2026-12-02 database it varies 0.23 and moves them 0.53 on average and 1.54 at most,
+  between the two thresholds; the choice is open. Decaying
   old rounds, as college basketball ratings do, is turned down for hole ratings: a hole
   does not change, so an old round says as much about it as a new one. Recency belongs
   in the index.
@@ -365,8 +373,9 @@ averaged, with no wind.
   the same slope. Real golf measures slope apart from course rating, by rating a course
   for a scratch and a bogey golfer, because trouble at short range, such as a forced
   carry, hurts the weaker player far more than length does. Hole scores can show that
-  directly: a spread for each layout beyond what its rating predicts is tested at the
-  next re-estimate (implementation task 34).
+  directly, but on the 2026-12-02 database a spread for each layout beyond what its
+  rating predicts, and a spread for each par, both predicted held-out holes no better
+  than one gamma (implementation task 34, ADR 0037).
 
 ### The handicap index
 
@@ -518,6 +527,7 @@ golfer recognizes.
 | Low-mark caps | A rise past 3 counts half; never more than 5 | The same |
 | Low mark's window | 365 days | The same |
 | Rounds before a low mark exists | 20 | The same |
+| Indexes the low mark counts | Every one in its window | Those from a player's 8th counted round, once the starting index has faded (ADR 0037) |
 | New players | An index after 54 holes | Starting index 0, worth 4 rounds (New players) |
 
 Fairness is measured at the steady state, between players who both have a full record
@@ -577,7 +587,9 @@ last 8 rounds, one round thrown by 15 strokes moves an index about 2 strokes.
 - **A cap above the low mark.** Past 3 strokes over a player's low mark, a rise in index
   counts half; it never exceeds 5 over. The numbers are the World Handicap System's and
   need tuning for a field that is still improving. A low mark exists once a player has
-  20 rounds.
+  20 rounds, and counts only the indexes they held from their 8th: before that the
+  starting index pulls a weak newcomer's index toward scratch, and the caps would hold
+  them there (ADR 0037).
 - **Every round that counts toward an index counts in results** (New players), so no
   round is free to throw.
 - **Exceptional score reduction.** A round 7 or more strokes better than the player's

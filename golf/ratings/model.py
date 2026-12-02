@@ -70,6 +70,9 @@ class Observation:
     month: str
     slot: Slot
     strokes: int
+    #: from a daily round: the competitive field, on which gamma is fitted
+    #: (`golf.ratings.estimate.fit_gamma`)
+    daily: bool = False
 
 
 def distance_centers(reference: Sequence[Slot]) -> dict[int, float]:

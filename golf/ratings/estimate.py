@@ -237,13 +237,23 @@ def fit_gamma(
     params: ModelParams,
     width: float = 1.0,
     tol: float = 1e-3,
+    daily_only: bool = False,
 ) -> float:
     """Gamma alone, with the variances held: the gamma that minimizes the penalized
     fit at its spreads' fixed point, by golden-section search within `width` of the
     estimate, below `MAX_GAMMA`. A gamma whose spreads do not settle scores as
     infinitely bad. Alternating single gamma steps with solves crawls, since a change in
-    gamma rescales every skill."""
+    gamma rescales every skill.
+
+    With `daily_only` the ratings are still fitted on every observation, but gamma is
+    the one that best predicts the daily rounds' hole scores: how the competitive field
+    separates, which is flatter than across every round the site holds, whose weakest
+    players' blowups on long holes make spread climb steeply with difficulty
+    (docs/competitive/design.md, Fitting)."""
     system = System(observations, params, reference)
+    scored = np.array([o.daily for o in observations]) if daily_only else None
+    if scored is not None and not scored.any():
+        raise ValueError("no daily rounds to fit gamma on")
     state: dict[str, np.ndarray | None] = {"spread": None}
 
     def objective(gamma: float) -> float:
@@ -255,6 +265,8 @@ def fit_gamma(
         spread = system.spread(beta, gamma)
         state["spread"] = spread
         resid = system.residual(beta, spread)
+        if scored is not None:
+            return float(resid[scored] @ resid[scored])
         return float(resid @ resid + np.sum(system.penalty * beta * beta))
 
     ratio = (math.sqrt(5) - 1) / 2
@@ -297,6 +309,7 @@ def gamma_interval(
     replicates: int,
     seed: int = 1,
     progress: Callable[[int], None] | None = None,
+    daily_only: bool = False,
 ) -> np.ndarray:
     """Gamma refitted on `replicates` resampled rosters; NaN where a fit fails."""
     rng = np.random.default_rng(seed)
@@ -304,7 +317,7 @@ def gamma_interval(
     for i in range(replicates):
         roster = resample_players(observations, rng)
         try:
-            out.append(fit_gamma(roster, reference, params))
+            out.append(fit_gamma(roster, reference, params, daily_only=daily_only))
         except (RuntimeError, ValueError, np.linalg.LinAlgError):
             out.append(float("nan"))
         if progress:

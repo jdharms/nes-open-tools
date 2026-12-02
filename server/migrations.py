@@ -8,6 +8,10 @@ later schema changes append scripts that advance ``PRAGMA user_version`` by one.
 # by the pre-release migration chain, including its otherwise-ambiguous user_version 1.
 APPLICATION_ID = 0x474F4C46
 
+#: the gamma migration 15 corrects every stored seed's spreads to, once: the competitive
+#: field's (ADR 0037). A run fitted later already rates under the parameters file's own
+SLOPE_CORRECTION_GAMMA = 0.26
+
 MIGRATIONS: list[str] = [
     # 1: version 1.0 baseline (docs/randomizer_devplan.md, "Data model")
     f"""
@@ -476,5 +480,40 @@ MIGRATIONS: list[str] = [
         CHECK (to_play = 0 OR margin > to_play),
         PRIMARY KEY (day, user_a, user_b)
     ) WITHOUT ROWID;
+    """,
+    # 15: the slope correction (ADR 0037). Gamma was fitted on every round the site
+    # held, whose weakest players made spread climb too steeply with difficulty, so a
+    # par 3 course's slope came out far too small. Every stored seed's spreads are
+    # corrected to the competitive field's gamma, once: a hole's spread is
+    # 1 + gamma * (rating - reference par), so its distance from 1 scales by the ratio
+    # of the new gamma to its run's. Course ratings and stroke indexes stay as
+    # stored, so no ROM changes. Every counted round's step is cleared, and filled again
+    # at startup from a replay under the corrected slopes (`restep` in
+    # server/round_indexes.py), which also refills the cards of the days from the
+    # correction on. A voided round's or a withdrawn day's step is left as it was.
+    f"""
+    UPDATE seed_hole_ratings
+    SET spread = 1 + ({SLOPE_CORRECTION_GAMMA} / (
+            SELECT json_extract(rr.parameters, '$.model.gamma')
+            FROM seed_ratings sr JOIN ratings_runs rr ON rr.id = sr.run_id
+            WHERE sr.seed_id = seed_hole_ratings.seed_id
+        )) * (spread - 1);
+
+    UPDATE seed_ratings
+    SET slope = (
+        SELECT avg(h.spread) FROM seed_hole_ratings h WHERE h.seed_id = seed_ratings.seed_id
+    );
+
+    UPDATE round_indexes
+    SET rules_hash = NULL, adjusted_gross = NULL, differential = NULL, cut = NULL,
+        index_after = NULL, low_mark = NULL
+    WHERE rules_hash IS NOT NULL
+      AND round_public_id IN (
+        SELECT c.round_public_id
+        FROM daily_cards c
+        JOIN dailies d ON d.day = c.day
+        JOIN rounds r ON r.public_id = c.round_public_id
+        WHERE d.withdrawn_at IS NULL
+      );
     """,
 ]

@@ -106,6 +106,19 @@ Indexes are values stored when each round is scanned rather than derived on ever
 | 48 | **Done.** A player's index read from the stored rows (D92), everywhere `player_index` and `counted_rounds` replay today. A void or restore rescores the day and fills no card from a replay; the "left out until rated" path goes. The admin index page (task 36) shows the stored rows, marking a player whose read index differs from their latest `index_after`. Update the docstring of `golf/ratings/index.py` | 47 |
 | 49 | **Done.** The seed page shows a player who has played it the index and handicap they played with (D95), and every seed's par and total distance at the top of its rating box, as a scorecard's header (jdharms) | 47 |
 
+### The slope correction
+
+Gamma fitted on the daily rounds, and every stored seed's slope corrected once to it
+(ADR 0037). Planned with jdharms on 2026-12-02, from an analysis of that morning's
+production database, and built the same day.
+
+| # | Task | Needs |
+|---|------|-------|
+| 50 | **Done.** `golf-ratings estimate` fits the variances on every round and gamma on the daily rounds (`fit_gamma` with `daily_only`; observations carry `daily`), reporting both; the parameters file holds 0.26 | 34 |
+| 51 | **Done.** Migration 15 sets every stored seed's spreads to what its run's ratings give at 0.26 and its slope to their mean, and clears every counted round's step; at startup `correct_slopes` scores them again, keeping what days before 2026-12-02 showed and filling that day's cards again | 47, 50 |
+| 52 | **Done.** A run fitted at another gamma rates new seeds at the parameters' until the next refit; a filled card is never filled again, and a round taking over a voided card fills it afresh | 51 |
+| 53 | **Done.** The low mark counts the indexes held from a player's 8th counted round (`low_from_round`) | 47 |
+
 ### Later
 
 | # | Task | Needs |
@@ -113,7 +126,7 @@ Indexes are values stored when each round is scanned rather than derived on ever
 | 16 | When a daily closes, post its standing to Discord by webhook: positions, names, Stableford points and skins, with a link to the daily's page | 31 |
 | 32 | Short opt-in events: several dailies as one tournament, handicaps frozen at its start | 31 |
 | 33 | Teams: a daily's field paired for net best ball, or a month between two balanced sides | 31 |
-| 34 | At the next re-estimate, test a spread for each layout beyond what its rating predicts, `spread = 1 + gamma * (rating - 4) + extra(layout)`, with the extras a random effect shrunk toward 0, as the month group is: the water-carry hole that separates players more than its difficulty says. `golf-ratings estimate` reports how much layouts' spreads vary and how far real seeds' slopes move. Adopt it if slopes move 0.05 or more and the backtest is clearly fairer (design.md, Fitting) | 5 |
+| 34 | **Tested 2026-12-02, not adopted** (ADR 0037): a spread for each layout, and one for each par, predicted held-out holes no better than one gamma. Test again as the field grows. At the next re-estimate, test a spread for each layout beyond what its rating predicts, `spread = 1 + gamma * (rating - 4) + extra(layout)`, with the extras a random effect shrunk toward 0, as the month group is: the water-carry hole that separates players more than its difficulty says. `golf-ratings estimate` reports how much layouts' spreads vary and how far real seeds' slopes move. Adopt it if slopes move 0.05 or more and the backtest is clearly fairer (design.md, Fitting) | 5 |
 | 35 | Choose the net card's layout from players' feedback: combined, the default, or separate (D86). Delete the other, the `?net=` switch and `NET_LAYOUT` in `server/routes/round_pages.py`, and any string key only the other uses | 23 |
 
 ## Milestones
@@ -129,6 +142,7 @@ Indexes are values stored when each round is scanned rather than derived on ever
 | G. Later | 16, 32, 33, 34, 35 | The Discord post, formats layered on the daily, and the net card's final layout |
 | H. Admin | 36, 37, 38, 39, 40 | A player's index round by round and on the users list, the ratings runs, the pipeline's health counts and a seed's ratings on the admin pages |
 | I. Stored indexes | 47, 48, 49 | Every round keeps the index its player held, a void leaves later rounds' handicaps and results as shown, and a seed page shows a player the handicap they played it with |
+| J. The slope correction | 50, 51, 52, 53 | Slope fits the daily field, par 3 courses included; indexes recomputed under it, with what past days showed kept |
 
 A and B share no tasks and can go on side by side. C needs B. D needs A and C. E needs
 D.
@@ -227,6 +241,10 @@ flowchart TD
     t11 & t18 & t19 --> t39
     t19 --> t47
     t47 --> t48 & t49
+    t34 --> t50
+    t47 & t50 --> t51
+    t51 --> t52
+    t47 --> t53
 ```
 
 ## Decisions made in building
@@ -409,6 +427,21 @@ Decided with jdharms on 2026-11-18, before building (ADR 0034, amended, and ADR 
 | D100 | Rounds scanned before any ratings run | Store the starting index, or whatever index the player holds: an index exists before any seed is rated. Claude, in building |
 | D101 | The admin index page | Each counted round as stored at scan, with "now" columns from reading the stored rows under the current rules; a row whose stored index after and the read disagree is marked. Claude, in building |
 
+### The slope correction (tasks 50 to 53)
+
+Decided with jdharms on 2026-12-02 (ADR 0037).
+
+| # | Question | Decision |
+|---|----------|----------|
+| D108 | Which gamma | The daily field's: 0.258 on the 2026-12-02 database, held as 0.26, against 0.378 on every round. On the 2026-11-27 par 3 Friday, the one whose course rating was right, slope 0.64 played as 0.86; at 0.26 its field separates as full courses' do |
+| D109 | Per-layout or per-par spread | Neither (jdharms agreed). Both predicted held-out seeds' holes no better than one gamma; spread by par rated every hard Saturday at slope 1.0 |
+| D110 | Which past ratings change | Only spreads and slopes, from each seed's own run: course ratings have drifted about a stroke since the first run, and re-rating them moved 147 of 185 past handicaps and a winner |
+| D111 | Past results | Kept as shown (jdharms): cards, results and each round's `index_before` before 2026-12-02. Indexes, and the steps behind them, are recomputed |
+| D112 | The day open at the deploy | The cut-over, 2026-12-02 (jdharms): its seed is corrected with every other, its cards filled again and its results rescored, since it had not closed. Every later round, on any seed, stores the corrected index |
+| D113 | Where the steps are scored again | At startup (`correct_slopes`), after migration 15 clears them, as the backfill does (D99): a migration cannot run the replay. It runs while any counted round on a day not withdrawn has no step, in one transaction. Claude, in building |
+| D114 | A card filled again | Never, but by the cut-over: a restored round on a past day would otherwise be filled from its seed's corrected slope. A round taking over a voided round's card clears it first. Claude, in building |
+| D115 | The low mark | From the 8th counted round, when the starting index has faded (jdharms): a +14 newcomer's low mark was +4 from their first rounds, and the hard cap would have held them 10 strokes under their play |
+
 ### Match play results (2026-11-19)
 
 From players' feedback: a match's result as golf states it, and its card hole by hole.
@@ -448,9 +481,11 @@ reference).
 
 ### What changes
 
-Moving the anchor rewrites the model's scale; it predicts the same scores. Under the
-2026-11-17 parameters, today's index-0 player shoots 4.8 over par on the 144 holes, and
-their mean spread is 1.118 on today's scale, so:
+Moving the anchor rewrites the model's scale; it predicts the same scores. The numbers
+below are under the 2026-11-17 parameters, before gamma moved to 0.26 (ADR 0037), which
+changes the stretch; recompute them before adopting. Under those parameters, today's
+index-0 player shoots 4.8 over par on the 144 holes, and their mean spread is 1.118 on
+today's scale, so:
 
 ```
 new index = 1.118 * old index + 4.8

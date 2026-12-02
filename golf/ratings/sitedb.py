@@ -64,7 +64,7 @@ class PlayedRound:
     def observations(self) -> list[Observation]:
         month = self.received_at[:7]
         return [
-            Observation(self.player, month, slot, strokes)
+            Observation(self.player, month, slot, strokes, self.daily)
             for slot, strokes in zip(self.slots, self.strokes, strict=True)
         ]
 

@@ -57,10 +57,12 @@ fiercer.
 ## Fairness
 
 The arc matters less to fairness than it looks: slope already scales the strokes a
-player receives. It is there for flavor and for gross scores. It has a cost to watch: a
-par 3 course's slope (about 0.65) is an extrapolation, so Friday is where a slope error is
-likeliest, and a player who plays only Fridays has an index built from par 3 courses
-alone. The backtest (task 9) should replay a weekly schedule.
+player receives. It is there for flavor and for gross scores. It has a cost to watch:
+Friday is where a slope error is likeliest, since a slope too small turns a strong
+player's good par 3 round into an inflated differential. The first two Fridays did that,
+until gamma was fitted on the daily rounds and their slopes corrected from about 0.6 to
+about 0.77 (ADR 0037). A player who plays only Fridays has an index built from par 3
+courses alone. The backtest (task 9) should replay a weekly schedule.
 
 The levers the site's rounds show to move difficulty are the expert cap and wind
 strength: strong wind comes out about 2 strokes harder than a player's norm, and no

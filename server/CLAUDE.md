@@ -208,7 +208,10 @@ in this package.
   (`player_index`, `player_indexes`), and a seed page reads what a player's round on it
   stored with `seed_play`. At startup the lifespan runs `backfill`, which fills the rows
   of rounds counted before the table existed once, while it is empty, and stops the
-  start if the replay disagrees with a card.
+  start if the replay disagrees with a card. Then `correct_slopes` (`server/dailies.py`)
+  scores again the counted rounds' steps migration 15 cleared, once, and fills again the
+  cards of the slope correction's cut-over day and later (ADR 0037). A filled card is
+  otherwise never filled again (`fill_card`).
 - `server/submissions.py` is the only place a scan is decoded and verified. It writes
   nothing itself: an accepted scan becomes a round through `server/rounds.py`, and a
   rejected one is stored nowhere. Its rejection reasons deliberately do not say which lookup

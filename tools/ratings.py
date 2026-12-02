@@ -97,7 +97,16 @@ def cmd_estimate(args) -> None:
     print(
         f"EM: {found.iterations} steps, {'converged' if found.converged else 'NOT converged'}"
     )
-    print(f"  luck per hole {p.sigma2**0.5:.3f}; gamma {p.gamma:.3f}")
+    # gamma is the competitive field's: fitted to predict the daily rounds, with the
+    # ratings still fitted on every round (docs/competitive/design.md, Fitting)
+    every = p.gamma
+    daily = any(o.daily for o in obs)
+    if daily:
+        p = replace(p, gamma=estimate.fit_gamma(obs, reference, p, daily_only=True))
+    print(
+        f"  luck per hole {p.sigma2**0.5:.3f}; gamma {p.gamma:.3f} "
+        + (f"on the daily rounds ({every:.3f} on every round)" if daily else "")
+    )
     for g, t in p.tau2.items():
         print(f"  {g:8} {t**0.5:.3f} per hole")
     if found.mirrored:
@@ -114,6 +123,7 @@ def cmd_estimate(args) -> None:
 
     print("\nskill by month:")
     monthly = estimate.em(obs, reference, p, month=True)
+    # both under EM's own gamma, so only the month group differs
     base_fit, month_fit = found.model, monthly.model
     diffs = np.array(
         [
@@ -128,7 +138,7 @@ def cmd_estimate(args) -> None:
         "most (one stroke or more adopts it)"
     )
 
-    courses(catalog, base_fit)
+    courses(catalog, fit(obs, p, reference))
     if args.write:
         out = replace(
             params,
@@ -151,6 +161,7 @@ def cmd_estimate(args) -> None:
             p,
             args.replicates,
             progress=lambda i: print(f"  roster {i}", file=sys.stderr, flush=True),
+            daily_only=daily,
         )
         ok = gammas[~np.isnan(gammas)]
         lo, mid, hi = np.quantile(ok, [0.05, 0.5, 0.95])

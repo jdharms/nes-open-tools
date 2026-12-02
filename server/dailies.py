@@ -59,7 +59,7 @@ from . import audit
 from .builder import BuilderUnavailableError, SeedBuilder
 from .db import Database
 from .ratings import Ratings, refit, seed_rating_on
-from .round_indexes import record_step, stored_index
+from .round_indexes import record_step, restep_on, stored_index
 from .seeds import (
     SeedAlreadyWithdrawnError,
     SeedRater,
@@ -70,6 +70,11 @@ from .seeds import (
 
 #: seconds between the rollover's looks at whether the day's daily exists
 ROLLOVER_SECONDS = 60
+
+#: the first daily scored under the slope correction (ADR 0037): its cards and every
+#: later day's are filled again from the corrected slopes and indexes, and the days
+#: before keep the cards and results they were shown
+SLOPE_CORRECTION_DAY = "2026-12-02"
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -320,12 +325,18 @@ def card_round(
         return True
     if held["recorded"] is not None:  # pragma: no cover - one own round per entry
         return False
+    # the voided round's fill goes with it: the new round fills the card afresh
     conn.execute(
         """
-        UPDATE daily_cards SET round_public_id = ?, created_at = ?
+        UPDATE daily_cards
+        SET round_public_id = ?, created_at = ?, index_used = NULL, handicap = NULL
         WHERE day = ? AND user_id = ?
         """,
         (public_id, received_at, row["day"], user_id),
+    )
+    conn.execute(
+        "DELETE FROM daily_card_holes WHERE day = ? AND user_id = ?",
+        (row["day"], user_id),
     )
     _count(conn, public_id, seed_id, state, index_rules)
     _fill_with(conn, row["day"], user_id, row["rules"])
@@ -489,19 +500,25 @@ def rescore_round(conn: sqlite3.Connection, public_id: str) -> None:
 
 
 def fill_card(
-    conn: sqlite3.Connection, day: str, user_id: int, rules: DailyRules
+    conn: sqlite3.Connection,
+    day: str,
+    user_id: int,
+    rules: DailyRules,
+    refill: bool = False,
 ) -> bool:
     """Fill a card from its round, as its player is shown it: the index the round was
     scanned at, stored with it (`server/round_indexes.py`), and the daily handicap and
     net card it gives. Returns whether it did: a card whose round is voided or stored no
     index, on a withdrawn day, or on a seed not yet rated stays as it is.
 
-    The caller holds the transaction. A card is a function of its round's stored index,
-    its seed's stored ratings and `rules`, so filling it again gives the same card.
+    The caller holds the transaction. A card filled once keeps what it was shown, so a
+    restored round's card comes back as it was, even on a seed whose stored ratings the
+    slope correction changed since (ADR 0037); `refill` fills it again, which only the
+    correction's own cut-over does.
     """
     card = conn.execute(
         """
-        SELECT c.round_public_id, r.id AS round_id, e.seed_id
+        SELECT c.round_public_id, c.handicap, r.id AS round_id, e.seed_id
         FROM daily_cards c
         JOIN dailies d ON d.day = c.day
         JOIN rounds r ON r.public_id = c.round_public_id
@@ -512,6 +529,8 @@ def fill_card(
     ).fetchone()
     if card is None:
         return False
+    if card["handicap"] is not None and not refill:
+        return True
     index = stored_index(conn, card["round_public_id"])
     rating = seed_rating_on(conn, card["seed_id"])
     if index is None or rating is None:
@@ -552,6 +571,47 @@ def fill_card(
         ],
     )
     return True
+
+
+def correct_slopes(
+    db: Database, index_rules: IndexRules, from_day: str = SLOPE_CORRECTION_DAY
+) -> list[str] | None:
+    """Once migration 15 has corrected the seeds' slopes (ADR 0037): score every counted
+    round's step again (`restep_on`), then fill again the cards of `from_day` and every
+    later day, and rescore those days. A day before `from_day` keeps its cards and
+    results. Returns the days rescored, or None when there was nothing to correct. One
+    transaction."""
+    with db.transaction() as conn:
+        opens = conn.execute(
+            "SELECT opens_at FROM dailies WHERE day = ?", (from_day,)
+        ).fetchone()
+        from_at = opens["opens_at"] if opens else f"{from_day}T00:00:00Z"
+        if not restep_on(conn, index_rules, from_day, from_at, utc_now()):
+            return None
+        days = [
+            row["day"]
+            for row in conn.execute(
+                """
+                SELECT day FROM dailies
+                WHERE day >= ? AND withdrawn_at IS NULL AND rules IS NOT NULL
+                ORDER BY day
+                """,
+                (from_day,),
+            )
+        ]
+        for day in days:
+            rules = _day_rules(conn, day)
+            assert rules is not None
+            for card in conn.execute(
+                "SELECT user_id FROM daily_cards WHERE day = ? ORDER BY created_at",
+                (day,),
+            ).fetchall():
+                fill_card(conn, day, card["user_id"], rules, refill=True)
+            score_day(conn, day)
+    log.info(
+        "filled again and rescored the dailies %s under the corrected slopes", days
+    )
+    return days
 
 
 def fill_days(db: Database, rules: DailyRules) -> list[str]:

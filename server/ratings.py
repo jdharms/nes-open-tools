@@ -20,7 +20,7 @@ A player's index is stored with each round, in `server/round_indexes.py`.
 import json
 import logging
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from golf.randomizer.catalog import Catalog
@@ -62,12 +62,19 @@ class Ratings:
         self.latest: Run | None = None
 
     def load_latest(self, db: Database) -> None:
-        """Take the latest stored run, if any."""
+        """Take the latest stored run, if any. A run fitted under another gamma than the
+        parameters' rates new seeds under the parameters' until the next refit replaces
+        it: a hole's spread is `1 + gamma * (rating - reference par)`, so this is the
+        correction migration 15 made to every stored seed (ADR 0037)."""
         with db.transaction() as conn:
             row = conn.execute(
                 "SELECT id FROM ratings_runs ORDER BY day DESC LIMIT 1"
             ).fetchone()
-            self.latest = None if row is None else _load_run(conn, row["id"])
+            self.latest = (
+                None
+                if row is None
+                else _load_run(conn, row["id"], self.parameters.model.gamma)
+            )
 
     def rate_on(self, conn: sqlite3.Connection, seed_id: str, now: str) -> bool:
         """Rate a stored seed under the latest run, in the caller's transaction. False,
@@ -107,7 +114,7 @@ class Ratings:
         return True
 
 
-def _load_run(conn: sqlite3.Connection, run_id: int) -> Run:
+def _load_run(conn: sqlite3.Connection, run_id: int, gamma: float | None = None) -> Run:
     row = conn.execute(
         "SELECT id, day, parameters, model FROM ratings_runs WHERE id = ?", (run_id,)
     ).fetchone()
@@ -118,6 +125,14 @@ def _load_run(conn: sqlite3.Connection, run_id: int) -> Run:
         )
     ]
     params = Parameters.from_json(json.loads(row["parameters"])).model
+    if gamma is not None and gamma != params.gamma:
+        log.info(
+            "run %s was fitted at gamma %s; it rates new seeds at %s until the next refit",
+            row["day"],
+            params.gamma,
+            gamma,
+        )
+        params = replace(params, gamma=gamma)
     kept = StoredModel.from_parts(json.loads(row["model"]), effects)
     return Run(row["id"], row["day"], rebuilt(kept, params))
 

@@ -304,6 +304,29 @@ def _seed_ratings(
     return {seed: SeedRating(tuple(h)) for seed, h in holes.items()}
 
 
+def _strokes(
+    conn: sqlite3.Connection, round_ids: Sequence[int]
+) -> dict[int, list[int]]:
+    strokes: dict[int, list[int]] = {}
+    for hole in conn.execute(
+        f"""
+        SELECT round_id, strokes FROM round_holes
+        WHERE round_id IN ({", ".join("?" * len(round_ids))})
+        ORDER BY round_id, position
+        """,
+        list(round_ids),
+    ):
+        strokes.setdefault(hole["round_id"], []).append(hole["strokes"])
+    return strokes
+
+
+def _by_user(rows: Sequence[sqlite3.Row]) -> dict[int, list[sqlite3.Row]]:
+    by_user: dict[int, list[sqlite3.Row]] = {}
+    for row in rows:
+        by_user.setdefault(row["user_id"], []).append(row)
+    return by_user
+
+
 def backfill(db: Database, rules: IndexRules) -> int:
     """Give every round counted before round indexes existed its row, once, from a
     replay of each player's counted rounds under these rules. Runs only while the table
@@ -317,19 +340,8 @@ def backfill(db: Database, rules: IndexRules) -> int:
         if not rows:
             return 0
         ratings = _seed_ratings(conn, {row["seed_id"] for row in rows})
-        strokes: dict[int, list[int]] = {}
-        for hole in conn.execute(
-            f"""
-            SELECT round_id, strokes FROM round_holes
-            WHERE round_id IN ({", ".join("?" * len(rows))})
-            ORDER BY round_id, position
-            """,
-            [row["id"] for row in rows],
-        ):
-            strokes.setdefault(hole["round_id"], []).append(hole["strokes"])
-        by_user: dict[int, list[sqlite3.Row]] = {}
-        for row in rows:
-            by_user.setdefault(row["user_id"], []).append(row)
+        strokes = _strokes(conn, [row["id"] for row in rows])
+        by_user = _by_user(rows)
         version = _rules_version(conn, rules, rows[0]["received_at"])
         written = 0
         for user_id, cards in by_user.items():
@@ -385,3 +397,88 @@ def _check(card: sqlite3.Row, step: RoundStep, rating: SeedRating) -> None:
             f"{shown} and handicap {card['handicap']}; the replay gives "
             f"{step.index_before} and {handicap}"
         )
+
+
+# -- The slope correction (ADR 0037) -------------------------------------------------------------
+
+# A counted round whose step migration 15 cleared: its card on a day not withdrawn, its
+# round still recorded.
+_UNSTEPPED_SQL = """
+SELECT 1
+FROM daily_cards c
+JOIN dailies d ON d.day = c.day
+JOIN rounds r ON r.public_id = c.round_public_id
+JOIN round_indexes ri ON ri.round_public_id = c.round_public_id
+WHERE d.withdrawn_at IS NULL AND ri.rules_hash IS NULL
+LIMIT 1
+"""
+
+
+def restep_on(
+    conn: sqlite3.Connection, rules: IndexRules, from_day: str, from_at: str, now: str
+) -> bool:
+    """Score every counted round's step again, once migration 15 has cleared them: each
+    player's counted rounds replayed in the order received under the seeds' corrected
+    ratings and these rules. Returns whether there was anything to do.
+
+    A round on a day before `from_day` keeps the index it was scanned at, as its card
+    shows it; from `from_day` on, the round's stored index is the replay's, and so is
+    that of every other round of the player's received from `from_at` on, on any seed.
+    Filling those days' cards again is the caller's (`correct_slopes` in
+    server/dailies.py). The caller holds the transaction."""
+    if conn.execute(_UNSTEPPED_SQL).fetchone() is None:
+        return False
+    rows = conn.execute(_REPLAY_SQL).fetchall()
+    ratings = _seed_ratings(conn, {row["seed_id"] for row in rows})
+    strokes = _strokes(conn, [row["id"] for row in rows])
+    version = _rules_version(conn, rules, now)
+    stepped = 0
+    held: dict[int, list[tuple[str, float]]] = {}
+    for user_id, cards in _by_user(rows).items():
+        scored = [
+            ScoredRound(
+                played_at(card["received_at"]),
+                ratings[card["seed_id"]],
+                tuple(strokes[card["id"]]),
+            )
+            for card in cards
+        ]
+        _, steps = compute_steps(scored, rules)
+        for card, step in zip(cards, steps, strict=True):
+            if card["day"] >= from_day:
+                conn.execute(
+                    "UPDATE round_indexes SET index_before = ? WHERE round_public_id = ?",
+                    (step.index_before, card["public_id"]),
+                )
+            _store_step(conn, card["public_id"], step, version)
+            stepped += 1
+        held[user_id] = [
+            (card["received_at"], step.index_after)
+            for card, step in zip(cards, steps, strict=True)
+        ]
+    # every other round from the cut-over on stores the index its player now held
+    others = conn.execute(
+        """
+        SELECT round_public_id, user_id, received_at FROM round_indexes
+        WHERE rules_hash IS NULL AND received_at >= ?
+        """,
+        (from_at,),
+    ).fetchall()
+    for row in others:
+        before = [
+            index
+            for at, index in held.get(row["user_id"], [])
+            if at < row["received_at"]
+        ]
+        conn.execute(
+            "UPDATE round_indexes SET index_before = ? WHERE round_public_id = ?",
+            (before[-1] if before else rules.start_index, row["round_public_id"]),
+        )
+    log.info(
+        "scored %d counted rounds' steps again under the corrected slopes, and %d other "
+        "rounds' indexes from %s",
+        stepped,
+        len(others),
+        from_day,
+    )
+    return True

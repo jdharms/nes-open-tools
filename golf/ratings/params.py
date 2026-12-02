@@ -70,6 +70,11 @@ class IndexRules:
     #: `low_min_rounds` counted rounds
     low_window_days: int = 365
     low_min_rounds: int = 20
+    #: the low mark counts only the indexes held from this counted round on: once the
+    #: starting index has faded (it is gone after `window` rounds), so a newcomer's
+    #: early indexes, pulled toward the starting index, are not taken for their best.
+    #: None counts every index
+    low_from_round: int | None = None
 
 
 @dataclass(frozen=True)

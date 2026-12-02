@@ -100,7 +100,12 @@ def low_mark(
     if len(history) < rules.low_min_rounds:
         return None
     since = at - timedelta(days=rules.low_window_days)
-    window = [index for when, index in history if when >= since]
+    first = rules.low_from_round or 1
+    window = [
+        index
+        for n, (when, index) in enumerate(history, start=1)
+        if when >= since and n >= first
+    ]
     return min(window) if window else None
 
 

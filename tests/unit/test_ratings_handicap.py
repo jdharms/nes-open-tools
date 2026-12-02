@@ -106,6 +106,18 @@ def test_low_mark_needs_enough_rounds():
     assert compute(rounds_at([0] * 21), rules).low_mark is not None
 
 
+def test_a_newcomers_low_mark_skips_the_indexes_the_starting_index_held_down():
+    # a +10 player starts at scratch: their first indexes are pulled toward 0
+    honest = rounds_at([10] * 21)
+    every = compute(honest, IndexRules(low_min_rounds=20))
+    assert every.low_mark is not None and every.low_mark < 5
+    # so the hard cap holds them 5 over that, far below their play
+    assert every.index == pytest.approx(every.low_mark + 5)
+    faded = compute(honest, IndexRules(low_min_rounds=20, low_from_round=8))
+    assert faded.low_mark == pytest.approx(10, abs=0.5)
+    assert faded.index == pytest.approx(10, abs=0.5)
+
+
 def test_stableford_and_match():
     pars = [4, 3, 5]
     assert formats.stableford([4, 5, 3], pars, [0, 1, 0]) == [2, 1, 4]

@@ -7,6 +7,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from golf.ratings.estimate import fit_gamma
 from golf.ratings.model import Observation, Slot, fit
 from golf.ratings.params import ModelParams
 from golf.ratings.run import StoredModel, rebuilt, stored
@@ -141,3 +142,38 @@ def test_a_stored_model_survives_json(model):
     kept = stored(model)
     header = json.loads(json.dumps(kept.header()))
     assert StoredModel.from_parts(header, kept.effect_rows()) == kept
+
+
+def field(
+    indexes: dict[str, float], gamma: float, daily: bool, seed: int, rounds: int
+) -> list[Observation]:
+    """Rounds as `world` makes them, under another gamma, flagged daily or not."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for player, index in indexes.items():
+        for _ in range(rounds):
+            for slot in REFERENCE + HARD:
+                rating = slot.par + (0.8 if slot in HARD else 0.0)
+                spread = 1 + gamma * (rating - 4)
+                strokes = round(rating + spread * index / 18 + rng.normal(0, 0.5))
+                out.append(Observation(player, "2026-11", slot, strokes, daily))
+    return out
+
+
+def test_gamma_on_the_daily_rounds_is_the_competitive_fields():
+    # the daily field separates evenly; weak players off the dailies, steeply
+    competitive = field(
+        {"a": -18.0, "b": -9.0, "c": 0.0, "d": 9.0}, 0.1, True, seed=1, rounds=30
+    )
+    weak = field({"w": 30.0, "x": 45.0}, 0.6, False, seed=2, rounds=10)
+    rounds = competitive + weak
+    every = fit_gamma(rounds, REFERENCE, PARAMS)
+    daily = fit_gamma(rounds, REFERENCE, PARAMS, daily_only=True)
+    # the shared hole ratings pull it a little toward every round's
+    assert daily == pytest.approx(0.1, abs=0.12)
+    assert every > daily + 0.15
+
+
+def test_gamma_on_the_daily_rounds_needs_some():
+    with pytest.raises(ValueError, match="no daily rounds"):
+        fit_gamma(world(TRUE, rounds=2), REFERENCE, PARAMS, daily_only=True)

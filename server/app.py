@@ -30,7 +30,12 @@ from golf.rendering.hole_renders import HoleRenders
 from .auth import DiscordClient, current_user
 from .builder import BuilderUnavailableError, SeedBuilder
 from .config import Config
-from .dailies import ROLLOVER_SECONDS, rescore_unmatched_days, roll_over_periodically
+from .dailies import (
+    ROLLOVER_SECONDS,
+    correct_slopes,
+    rescore_unmatched_days,
+    roll_over_periodically,
+)
 from .db import Database, DatabaseError
 from .logging import request_id
 from .pages import PageCatalog
@@ -186,6 +191,9 @@ def create_app(
             # the rounds counted before round indexes get theirs, once; a replay that
             # disagrees with a card stops the start (ADR 0034)
             backfill_round_indexes(db, parameters.index)
+            # the counted rounds' steps migration 15 cleared are scored again under the
+            # corrected slopes, once (ADR 0037)
+            correct_slopes(db, parameters.index)
             stop_prewarm = threading.Event()
             prewarmer = (
                 threading.Thread(

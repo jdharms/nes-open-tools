@@ -42,7 +42,7 @@ and withdrawn seeds' included, and writes no run below 20 rounds.
 |-------|-------|
 | `ratings_runs` | id, the rollover day it was fitted for (unique, so a restart does not fit again), created_at, the model version, the parameters file's hash and a JSON copy of its values, the fitted model's own numbers as JSON (the fixed coefficients for intercept, par, distance, wind and mirrored, the distance centers, the reference holes' mean par, the field's skill, the luck, the iterations and the hole scores used), the latest `received_at` the fit saw, the number of rounds it used |
 | `ratings_effects` | run, group (layout, terrain or pin), level, value: every random effect the run fitted. Only levels the run saw rounds for |
-| `seed_ratings` | seed (primary key), the run that rated it, rated_at, par, course rating, slope. Written once and never rewritten (implementation D47) |
+| `seed_ratings` | seed (primary key), the run that rated it, rated_at, par, course rating, slope. Written once and never rewritten (implementation D47), but for the slope correction (The slope correction) |
 | `seed_hole_ratings` | seed, position: rating, spread factor, stroke index |
 
 A run keeps the model's parts rather than each hole's finished rating, because a hole's
@@ -138,8 +138,9 @@ is in `round_indexes`.
   opened. A player who scans the older daily in the hour two overlap carries its update
   into the newer one.
 - **A card is filled once**, when its round is scanned, from the round's stored index
-  and the seed's stored ratings. A restored round's card is filled again from the same
-  stored values, so it comes out as it was.
+  and the seed's stored ratings, and never filled again: a restored round's card keeps
+  what it showed. A round taking over a voided round's card fills it afresh. Only the
+  slope correction's cut-over filled cards again.
 
 ## Round indexes
 
@@ -166,13 +167,34 @@ a counted round stores its step in the player's index too. Neither is computed a
 - **A void, a restore or a withdrawn day** changes which rows the read includes, and
   nothing else: later rounds keep the index they were scored with, and no row is
   rewritten.
-- **The low mark** is read from the same rows' `index_after` values.
+- **The low mark** is read from the same rows' `index_after` values, from a player's 8th
+  counted round on (`low_from_round`).
 - **A round's seed is always rated.** Every seed is rated when it is generated, so a
   round scanned on an unrated seed is an error, which only a fresh database before its
   first ratings run can produce.
 
 The values in a row are what the player was shown, and they make records plain SQL over
-rows.
+rows, but for the steps the slope correction scored again.
+
+## The slope correction
+
+ADR 0037: gamma moved from 0.443 to 0.26, the competitive field's. Migration 15 and the
+startup step after it (`correct_slopes` in `server/dailies.py`) made the one exception
+to the rows above being written once.
+
+- **Every seed's spreads** were set to what its run's ratings give at 0.26,
+  `1 + (0.26 / run gamma) * (spread - 1)`, and its slope to their mean. Course ratings and
+  stroke indexes are as stored.
+- **Every counted round's step** on a day not withdrawn, its round still recorded, was
+  scored again from a replay of its player's counted rounds under the corrected slopes.
+  A voided round's or a withdrawn day's step is as it was.
+- **Days before 2026-12-02** keep their cards, results and each round's `index_before` as
+  shown, so a past round's stored step no longer follows from the index its row holds,
+  nor its card from its seed's stored ratings.
+- **From 2026-12-02 on**, `index_before` is the replay's, on every seed, and those days'
+  cards were filled again and their results rescored.
+- **A run fitted at another gamma** than the parameters' rates new seeds at the
+  parameters' until the next refit replaces it (`Ratings.load_latest`).
 
 ## Results
 
