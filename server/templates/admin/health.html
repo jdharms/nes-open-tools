@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% import "admin/_admin.html" as admin %}
+{% macro player_table(players) %}
+  <div class="overflow-auto">
+    <table class="striped admin-index" data-table="players">
+      <thead>
+        <tr>
+          <th scope="col">Player</th>
+          <th scope="col" class="num">Cards</th>
+          <th scope="col" class="num">{{ admin.note('Over index', "The mean of the player's last cards: adjusted gross minus what their index predicts. +: they score worse than their index. −: better.") }}</th>
+          <th scope="col" class="num">{{ admin.note('Field', "The same, over the rest of the field's cards: a stroke or two over 0 is normal, since an index takes a player's best rounds.") }}</th>
+          <th scope="col" class="num">{{ admin.note('z', 'The player against the field, in standard errors. +: they score worse than their index says, so the index is too low (it rates them better than they play). −: the index is too high.') }}</th>
+          <th scope="col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in players %}
+          <tr data-player="{{ p.player }}">
+            <td><a href="/admin/users/{{ p.player }}">{{ p.name }}</a></td>
+            <td class="num">{{ p.residual.n }}</td>
+            <td class="num">{{ "%+.1f"|format(p.residual.value) }} ± {{ "%.1f"|format(p.residual.se) }}</td>
+            <td class="num">{{ "%+.1f"|format(p.field) }}</td>
+            <td class="num">{{ "%+.1f"|format(p.z) }}</td>
+            <td>{{ admin.status(p.status) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{% block title %}Ratings health - Admin{% endblock %}
+{% block content %}
+  {{ admin.nav() }}
+  <hgroup>
+    <h1>Ratings health</h1>
+    <p>
+      As of {{ report.today }}. Flags and lists cover {{ report.since }} on. What each check expects, and when it warns or alerts, is in <code>docs/competitive/ratings_health.md</code>.
+    </p>
+  </hgroup>
+
+  <div class="overflow-auto">
+    <table class="admin-counts">
+      <tbody>
+        <tr data-section="pipeline">
+          <th scope="row"><a href="/admin">Pipeline</a></th>
+          <td>{{ admin.status(pipeline) }}</td>
+        </tr>
+        {% for section in report.sections %}
+          <tr data-section="{{ loop.index }}">
+            <th scope="row">{{ section.name }}</th>
+            <td>{{ admin.status(section.status) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <section>
+    <h2>Course ratings and slopes, by theme</h2>
+    <p>
+      Each theme played in the last {{ thresholds.recent_days }} days: its last {{ thresholds.theme_days }} days of the last {{ thresholds.theme_window_days }}, combined. The slope ratio is how much a day separated players against how much its slope says, from their adjusted gross against their differentials on other themes: healthy is about 1.
+      Over the rating is how many strokes harder the days played than their course rating says, against the same players' other rounds: healthy is about 0.
+      The share is the lower index's share of points in matches between settled players, over the last {{ thresholds.recent_days }} days; the target is 55%.
+    </p>
+    <div class="overflow-auto">
+      <table class="striped admin-index" data-table="themes">
+        <thead>
+          <tr>
+            <th scope="col">Theme</th>
+            <th scope="col" class="num">Days</th>
+            <th scope="col" class="num">{{ admin.note('Slope ratio', "How much the theme's days separated strong and weak players, against how much their slopes say. Above 1: the slopes are too small, so strong players' differentials come out too good. Below 1: too big. Healthy is about 1.") }}</th>
+            <th scope="col"></th>
+            <th scope="col" class="num">{{ admin.note('Over the rating', "How many strokes harder the theme's days played than their course ratings say, against the same players' other rounds. +: harder than rated. −: easier. Healthy is about 0.") }}</th>
+            <th scope="col"></th>
+            <th scope="col" class="num">{{ admin.note('Share', "The lower index's share of points in its matches. Above 55%: the stronger player wins too often, so handicaps give too few strokes. Below: too many.") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for theme in report.themes %}
+            <tr data-theme="{{ theme.theme }}">
+              <td>{{ theme.theme }}</td>
+              <td class="num">
+                {% for day in theme.days %}
+                  <a href="/admin/dailies/{{ day }}/health"
+                     title="{{ day }}">{{ day[5:] }}</a>
+                {% endfor %}
+              </td>
+              <td class="num">{{ admin.estimate(theme.ratio) }}</td>
+              <td data-check="slope">{{ admin.status(theme.ratio_status) }}</td>
+              <td class="num">{{ admin.estimate(theme.rating_error, "%+.1f", "%.1f") }}</td>
+              <td data-check="rating">{{ admin.status(theme.rating_status) }}</td>
+              <td class="num">
+                {% if theme.share.share is not none %}
+                  {{ "%.0f%%"|format(100 * theme.share.share.value) }} <small>({{ theme.share.matches }})</small>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Fairness</h2>
+    <p data-check="share">
+      The lower index's share of points in matches between settled players:
+      {% if report.share.share is not none %}
+        {{ "%.1f%%"|format(100 * report.share.share.value) }} ± {{ "%.1f"|format(100 * report.share.share.se) }}
+        over {{ report.share.matches }} matches on {{ report.share.days }} days.
+      {% else %}
+        no matches yet.
+      {% endif %}
+      {{ admin.status(report.share.status) }}
+    </p>
+  </section>
+
+  <section>
+    <h2>Indexes</h2>
+    <h3>Score against index</h3>
+    <p>
+      Each settled player's last {{ thresholds.player_cards }} cards: adjusted strokes over what their index predicts, against the rest of the field's over the last {{ thresholds.field_days }} days.
+      Above the field, their index is lower than their play; below, higher.
+    </p>
+    {% set flagged = report.players|selectattr("status", "ge", warn)|list %}
+    {% if flagged %}
+      {{ player_table(flagged) }}
+    {% else %}
+      <p>No player flagged.</p>
+    {% endif %}
+    {% if report.players %}
+      <details>
+        <summary>Every player judged ({{ report.players|length }})</summary>
+        {{ player_table(report.players) }}
+      </details>
+    {% endif %}
+
+    <h3>Days flagged</h3>
+    {% if report.day_flags %}
+      <div class="overflow-auto">
+        <table class="striped admin-index" data-table="day-flags">
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Theme</th>
+              <th scope="col">What</th>
+              <th scope="col" class="num">Players</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for flag in report.day_flags %}
+              <tr>
+                <td><a href="/admin/dailies/{{ flag.day }}/health">{{ flag.day }}</a></td>
+                <td>{{ flag.theme }}</td>
+                <td>
+                  {% if flag.kind == "outliers" %}
+                    rounds far better than the players' others
+                  {% else %}
+                    settled players cut
+                  {% endif %}
+                </td>
+                <td class="num">{{ flag.count }} of {{ flag.field }}</td>
+                <td>{{ admin.status(flag.status) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>No day flagged.</p>
+    {% endif %}
+
+    <h3>Outlier differentials</h3>
+    <p>
+      A differential {{ thresholds.outlier_z }} or more standard deviations from the player's others.
+    </p>
+    {% if report.outliers %}
+      <div class="overflow-auto">
+        <table class="striped admin-index" data-table="outliers">
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Player</th>
+              <th scope="col" class="num">{{ admin.note('Differential', "What this round played to, on the index's scale. Lower is better, as with an index.") }}</th>
+              <th scope="col" class="num">Their others</th>
+              <th scope="col" class="num">{{ admin.note('z', "This differential against the player's other differentials, in standard deviations. −: a better round than usual. +: worse.") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in report.outliers %}
+              <tr>
+                <td><a href="/admin/dailies/{{ o.day }}/health">{{ o.day }}</a></td>
+                <td>
+                  <a href="/admin/users/{{ o.player }}">{{ o.name }}</a>
+                  {% if not o.steady %}<small>new</small>{% endif %}
+                </td>
+                <td class="num">{{ "%+.1f"|format(o.differential) }}</td>
+                <td class="num">{{ "%+.1f"|format(o.mean) }} ± {{ "%.1f"|format(o.sd) }}</td>
+                <td class="num">{{ "%+.1f"|format(o.z) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>None.</p>
+    {% endif %}
+
+    <h3>Exceptional cuts</h3>
+    {% if report.cuts %}
+      <div class="overflow-auto">
+        <table class="striped admin-index" data-table="cuts">
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Player</th>
+              <th scope="col" class="num">Cut</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in report.cuts %}
+              <tr>
+                <td><a href="/admin/dailies/{{ c.day }}/health">{{ c.day }}</a></td>
+                <td>
+                  <a href="/admin/users/{{ c.player }}">{{ c.name }}</a>
+                  {% if not c.steady %}<small>new</small>{% endif %}
+                </td>
+                <td class="num">{{ "%.0f"|format(c.cut) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>None.</p>
+    {% endif %}
+
+    <h3>Caps holding</h3>
+    <p>An index more than the soft cap over its player's low mark.</p>
+    {% if report.caps %}
+      <div class="overflow-auto">
+        <table class="striped admin-index" data-table="caps">
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col" class="num">Index</th>
+              <th scope="col" class="num">Low mark</th>
+              <th scope="col" class="num">Over</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in report.caps %}
+              <tr>
+                <td><a href="/admin/users/{{ c.player }}">{{ c.name }}</a></td>
+                <td class="num">{{ "%+.1f"|format(c.index) }}</td>
+                <td class="num">{{ "%+.1f"|format(c.low_mark) }}</td>
+                <td class="num">{{ "%.1f"|format(c.over) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>None.</p>
+    {% endif %}
+
+    <h3>Big moves</h3>
+    <p>A settled player's round that moved their index {{ thresholds.big_move }} or more.</p>
+    {% if report.moves %}
+      <div class="overflow-auto">
+        <table class="striped admin-index" data-table="moves">
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Player</th>
+              <th scope="col" class="num">Before</th>
+              <th scope="col" class="num">After</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in report.moves %}
+              <tr>
+                <td><a href="/admin/dailies/{{ m.day }}/health">{{ m.day }}</a></td>
+                <td><a href="/admin/users/{{ m.player }}">{{ m.name }}</a></td>
+                <td class="num">{{ "%+.1f"|format(m.before) }}</td>
+                <td class="num">{{ "%+.1f"|format(m.after) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>None.</p>
+    {% endif %}
+  </section>
+{% endblock %}

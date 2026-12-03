@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
+from golf.ratings.health import DEFAULT, Status
 from golf.ratings.params import Parameters
 
 from ..admin import (
@@ -39,6 +40,7 @@ from ..admin import (
     users_page,
     voided_page,
 )
+from ..admin_health import day_health, health_report
 from ..admin_ratings import (
     RATINGS_DAYS,
     player_indexes,
@@ -165,8 +167,39 @@ def admin_router(templates: Jinja2Templates) -> APIRouter:
             request.app.state.config.dailies_enabled,
             parameters_of(request),
         )
+        report = health_report(
+            db_of(request), request.app.state.clock(), parameters_of(request)
+        )
         return render(
-            request, "index.html", {"counts": counts(db_of(request)), "health": health}
+            request,
+            "index.html",
+            {
+                "counts": counts(db_of(request)),
+                "health": health,
+                "checks": max(s.status for s in report.sections),
+            },
+        )
+
+    @router.get("/health", response_class=HTMLResponse)
+    def health_page(request: Request):
+        pipeline = ratings_health(
+            db_of(request),
+            request.app.state.clock(),
+            request.app.state.config.dailies_enabled,
+            parameters_of(request),
+        )
+        report = health_report(
+            db_of(request), request.app.state.clock(), parameters_of(request)
+        )
+        return render(
+            request,
+            "health.html",
+            {
+                "report": report,
+                "pipeline": Status.WARN if pipeline.needs_attention else Status.OK,
+                "thresholds": DEFAULT,
+                "warn": Status.WARN,
+            },
         )
 
     @router.get("/seeds", response_class=HTMLResponse)
@@ -260,6 +293,21 @@ def admin_router(templates: Jinja2Templates) -> APIRouter:
     @router.get("/dailies", response_class=HTMLResponse)
     def dailies(request: Request):
         return dailies_page(request)
+
+    @router.get("/dailies/{day}/health", response_class=HTMLResponse)
+    def daily_health(request: Request, day: str):
+        try:
+            day = date.fromisoformat(day).isoformat()
+        except ValueError:
+            raise not_found() from None
+        found = day_health(db_of(request), day)
+        if found is None:
+            raise not_found()
+        return render(
+            request,
+            "daily_health.html",
+            {"day": day, "health": found, "thresholds": DEFAULT},
+        )
 
     @router.post("/dailies/{day}/replace")
     async def replace(request: Request, day: str, admin: Admin, note: Note = ""):

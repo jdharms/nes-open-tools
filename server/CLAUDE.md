@@ -235,7 +235,10 @@ in this package.
   `/admin`, the runs at `/admin/ratings`, a seed's stored ratings, and a player's index on
   `/admin/users` and their own page. A player's rounds there are as each stored them at
   scan, beside what reading the stored rows under the current rules gives now; a row
-  where the two disagree is marked, not resolved.
+  where the two disagree is marked, not resolved. `server/admin_health.py` reads the
+  rows for the ratings health checks (`golf/ratings/health.py`,
+  `docs/competitive/ratings_health.md`) at `/admin/health` and each day's at
+  `/admin/dailies/{day}/health`, computed on each view.
   Admin actions write through the owning module: `flag_round`, `unflag_round`,
   `void_round` and `restore_round` in `server/rounds.py`, which take the round's
   `public_id`. Each takes the admin's `users.id` and logs itself through

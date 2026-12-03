@@ -7,6 +7,7 @@
       <li><a href="/admin/seeds">Seeds</a></li>
       <li><a href="/admin/dailies">Dailies</a></li>
       <li><a href="/admin/ratings">Ratings</a></li>
+      <li><a href="/admin/health">Health</a></li>
       <li><a href="/admin/rounds">Rounds</a></li>
       <li><a href="/admin/rounds?flagged=true">Flagged</a></li>
       <li><a href="/admin/users">Users</a></li>
@@ -41,6 +42,22 @@
     <p class="admin-result"><del>Not restored: that entry's slot already has a round. Void it first.</del></p>
   {% endif %}
 {% endmacro %}
+
+{# a ratings health check's verdict (golf/ratings/health.py, Status) #}
+{% macro status(verdict) -%}
+  <span class="health-status"
+        data-status="{{ verdict.label }}">{{ verdict.label }}</span>
+{%- endmacro %}
+
+{# a header's note on what it measures and which way is better, shown on hover #}
+{% macro note(label, text) -%}
+  <abbr title="{{ text }}">{{ label }}</abbr>
+{%- endmacro %}
+
+{# an estimate and its standard error, or a dash #}
+{% macro estimate(est, value="%.2f", se="%.2f") -%}
+  {%- if est is none %}-{% else %}{{ value|format(est.value) }} ± {{ se|format(est.se) }}{% endif -%}
+{%- endmacro %}
 
 {% macro pager(listing, path, extra="") %}
   {% if listing.number > 1 or listing.has_next %}

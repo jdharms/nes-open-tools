@@ -143,7 +143,7 @@ Build a standalone editor executable with `uv run pyinstaller run_editor.spec`.
 | `golf-site-refit [DB] [--day YYYY-MM-DD] [--min-rounds N]` | Fit a ratings run into a site database now, as the daily rollover does, and rate every seed not yet rated: for a development database made from a copy of production, or to rate the site at launch without waiting for the rollover |
 | `golf-site-strings [--notes] [--dir DIR]` | List the site's unwritten strings (entries in `server/strings/` with empty text), grouped by file, with `--notes` printing what each one has to say |
 | `golf-best-ball CSV` | Pair players from a seed's scores CSV (the admin seed page's download) at a prompt, then print each pair's best-ball scorecard and a leaderboard |
-| `golf-ratings {fit,estimate,backtest} DB` | The competitive ratings from a copy of the site database: every player's index and the vanilla courses' ratings; estimating the hole model's parameters offline into `golf/ratings/data/parameters.json`; and the backtest that sets the handicap rules (`docs/competitive/design.md`) |
+| `golf-ratings {fit,estimate,backtest,health} DB` | The competitive ratings from a copy of the site database: every player's index and the vanilla courses' ratings; estimating the hole model's parameters offline into `golf/ratings/data/parameters.json`; the backtest that sets the handicap rules (`docs/competitive/design.md`); and the ratings health checks, over every day or `--day` one (`docs/competitive/ratings_health.md`) |
 
 ### Reverse-engineering research
 

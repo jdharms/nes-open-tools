@@ -67,6 +67,17 @@ class RatingsHealth:
         return self.latest_run_day == self.today
 
     @property
+    def needs_attention(self) -> bool:
+        """Whether any count on `/admin` is marked."""
+        return bool(
+            self.unrated_seeds
+            or self.dailies_without_rules
+            or self.unfilled_cards
+            or (self.rollover and not self.run_current)
+            or self.estimate_doubled
+        )
+
+    @property
     def estimate_doubled(self) -> bool:
         """Whether the rounds since the estimate match the rounds it used: the data has
         doubled, the cue to re-estimate (docs/competitive/design.md, Fitting)."""

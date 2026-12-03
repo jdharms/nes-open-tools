@@ -12,7 +12,9 @@ from golf.randomizer.catalog import Catalog
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.generate import generate
 from golf.randomizer.manifest import Settings
+from golf.ratings import health
 from golf.ratings.rules import DailyRules
+from server.admin_health import day_health, day_plot, health_report
 from server.admin_ratings import (
     MOVERS,
     player_indexes,
@@ -28,6 +30,7 @@ from server.round_indexes import player_index
 from server.rounds import void_round
 from server.submissions import submit_scan
 from tests.stored_seeds import checked_in_catalog, store_seed
+from tests.synthetic_field import Field
 from tests.unit.test_server_ratings import PARAMETERS, make_daily, play_all
 from tests.unit.test_server_submissions import Player
 
@@ -340,3 +343,70 @@ def test_terrain_and_pin_levels_are_named_by_their_hole(db, seeds):
     assert all(label.split(" ")[0] in stored for label in terrain if label)
     assert all(label is not None and ", pin " in label for label in pins)
     assert all(e.label is None for e in groups["layout"].new)
+
+
+# -- Ratings health -------------------------------------------------------------------------
+
+
+def test_health_reads_each_days_cards_with_their_steps_and_results(db, seeds):
+    for day, seed in (("2026-11-18", seeds[2]), ("2026-11-19", seeds[3])):
+        for name, strokes in (("ann", 4), ("bo", 5), ("cy", 6)):
+            daily_round(db, seed, day, name, strokes)
+    with db.transaction() as conn:
+        cards, matches = health.read(conn)
+        holes = health.read_holes(conn, "2026-11-19")
+    rating = seed_rating_detail(db, seeds[3])
+    assert rating is not None
+    by = {(c.day, c.name): c for c in cards}
+    assert len(cards) == 6
+    bo = by[("2026-11-19", "bo")]
+    assert (bo.theme, bo.gross, bo.par) == ("Theme", 90, rating.par)
+    assert (bo.course_rating, bo.slope) == (rating.course_rating, rating.slope)
+    assert bo.differential is not None and bo.index_after is not None
+    assert bo.adjusted_gross is not None and bo.adjusted_gross <= bo.gross
+    assert bo.index_used is not None and bo.handicap is not None
+    assert bo.points is not None and bo.position is not None
+    # every pair on each day, the winner by user id
+    assert len(matches) == 6
+    assert {m.winner for m in matches} <= {c.player for c in cards} | {None}
+    assert len(holes) == 3 * 18
+    assert {h.player for h in holes} == {c.player for c in cards}
+    assert [h.rating for h in holes[:18]] == [h.rating for h in rating.holes]
+
+    report = health_report(db, NOW, PARAMETERS)
+    assert [f.day for f in report.fits] == ["2026-11-18", "2026-11-19"]
+    assert all(s.status == health.Status.INSUFFICIENT for s in report.sections)
+    found = day_health(db, "2026-11-19")
+    assert found is not None
+    assert [p.card.name for p in found.report.players] == ["ann", "bo", "cy"]
+    assert len(found.report.holes) == 18
+    # nobody has differentials on other themes: no plot
+    assert found.plot is None
+    assert found.seed_id == seeds[3]
+    assert day_health(db, "2026-11-20") is None
+
+
+def test_a_withdrawn_day_is_left_out_of_health(db, seeds):
+    daily_round(db, seeds[2], "2026-11-18", "ann", 4)
+    with db.transaction() as conn:
+        conn.execute("UPDATE dailies SET withdrawn_at = '2026-11-18T13:00:00Z'")
+        assert health.read(conn) == ([], [])
+
+
+def test_the_days_plot_stays_inside_its_frame():
+    field = Field(slope_error={"Fri": 1.6})
+    cards, matches, holes = field.build()
+    rep = health.day_report(cards, matches, holes["2026-11-20"], "2026-11-20")
+    assert rep is not None
+    plot = day_plot(rep.fit, {})
+    assert plot is not None and plot.fitted is not None
+    assert len(plot.points) == len(rep.fit.points)
+    for p in plot.points:
+        assert plot.left <= p.x <= plot.right
+        assert plot.top <= p.y <= plot.bottom
+    for line in (plot.stored, plot.fitted):
+        for y in (line.y1, line.y2):
+            assert plot.top <= y <= plot.bottom
+    # the fitted line rises more steeply than the stored (SVG's y runs down): the
+    # stored slope was too small
+    assert plot.fitted.y1 - plot.fitted.y2 > plot.stored.y1 - plot.stored.y2

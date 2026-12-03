@@ -4,7 +4,7 @@
 > 2026-11-12, updated for the ratings decisions of 2026-11-17 (design.md, Handicaps). It
 > orders the work that takes [design.md](design.md) to production. Tasks
 > 1, 13, 14, 15 and 17 are built (2026-11-16), tasks 3 to 9 (2026-11-17), and tasks 10
-> to 12, 24 and 18 to 23 (2026-11-17), and tasks 36 to 40 and 47 to 49 (2026-11-18), with match play results on 2026-11-19; the decisions made while building them are in
+> to 12, 24 and 18 to 23 (2026-11-17), and tasks 36 to 40 and 47 to 49 (2026-11-18), with match play results on 2026-11-19, and tasks 50 to 56 (2026-12-02); the decisions made while building them are in
 > [Decisions made in building](#decisions-made-in-building), to be discussed.
 
 Tasks are numbered for reference, not strictly in the order to do them: the
@@ -119,6 +119,20 @@ production database, and built the same day.
 | 52 | **Done.** A run fitted at another gamma rates new seeds at the parameters' until the next refit; a filled card is never filled again, and a round taking over a voided card fills it afresh | 51 |
 | 53 | **Done.** The low mark counts the indexes held from a player's 8th counted round (`low_from_round`) | 47 |
 
+### Ratings health
+
+Admin pages that check whether course ratings, slopes, indexes and handicaps behave as
+designed and flag what does not, so an error like the par 3 slopes shows on the day it
+happens ([ratings_health.md](ratings_health.md)). Planned with jdharms on 2026-12-02;
+tasks 54 to 56 built the same day.
+
+| # | Task | Needs |
+|---|------|-------|
+| 54 | **Done.** `golf/ratings/health.py`: the realized slope and course rating of each day and theme (A1, A2), score against index (B1), outlier differentials (B2), exceptional cuts (B3), caps holding (B4), big moves (B5) and the stronger player's match share (C1), over the stored rows, read by `read` from a site database; `golf-ratings health DB`, and `--day`; tests on a synthetic field (`tests/synthetic_field.py`) | 51 |
+| 55 | **Done.** `/admin/dailies/{day}/health`: the day's checks, a plot of gross against skill from elsewhere with the stored and fitted lines, each card's numbers and flags, and each hole against expected (A5); linked from the dailies list | 54 |
+| 56 | **Done.** `/admin/health`: each section's status beside the pipeline's (task 39), each theme's A1, A2 and share, the players judged, the days flagged and the lists; its worst status on `/admin` | 54, 39 |
+| 57 | The rest of the plan's checks: rating drift (A3), run stability (A4), untested holes (A6), newcomers (B6), points and wins by band and each day's handicaps (C2 to C4), the estimate's report stored with the parameters (E1) and a replay of candidate parameters against the current (E2); trends over time | 56 |
+
 ### Later
 
 | # | Task | Needs |
@@ -143,6 +157,7 @@ production database, and built the same day.
 | H. Admin | 36, 37, 38, 39, 40 | A player's index round by round and on the users list, the ratings runs, the pipeline's health counts and a seed's ratings on the admin pages |
 | I. Stored indexes | 47, 48, 49 | Every round keeps the index its player held, a void leaves later rounds' handicaps and results as shown, and a seed page shows a player the handicap they played it with |
 | J. The slope correction | 50, 51, 52, 53 | Slope fits the daily field, par 3 courses included; indexes recomputed under it, with what past days showed kept |
+| K. Ratings health | 54, 55, 56 | Each day's and each theme's ratings, the players' indexes and the match share checked against what the design intends, on admin pages |
 
 A and B share no tasks and can go on side by side. C needs B. D needs A and C. E needs
 D.
@@ -245,6 +260,10 @@ flowchart TD
     t47 & t50 --> t51
     t51 --> t52
     t47 --> t53
+    t51 --> t54
+    t54 --> t55 & t56
+    t39 --> t56
+    t56 --> t57
 ```
 
 ## Decisions made in building
@@ -441,6 +460,20 @@ Decided with jdharms on 2026-12-02 (ADR 0037).
 | D113 | Where the steps are scored again | At startup (`correct_slopes`), after migration 15 clears them, as the backfill does (D99): a migration cannot run the replay. It runs while any counted round on a day not withdrawn has no step, in one transaction. Claude, in building |
 | D114 | A card filled again | Never, but by the cut-over: a restored round on a past day would otherwise be filled from its seed's corrected slope. A round taking over a voided round's card clears it first. Claude, in building |
 | D115 | The low mark | From the 8th counted round, when the starting index has faded (jdharms): a +14 newcomer's low mark was +4 from their first rounds, and the hard cap would have held them 10 strokes under their play |
+
+### Ratings health (tasks 54 to 56)
+
+Decided with jdharms on 2026-12-02: the pages are checked by hand, with a Discord alert
+later; integrity checks stay with task 28; no production data in the tests.
+
+| # | Question | Decision |
+|---|----------|----------|
+| D116 | A player's skill for the realized slope | The mean of their differentials on other themes, needing 4: a theme's own error would otherwise feed back into the skill it is judged against. With one theme's slope too small, the other themes' ratios read about 0.1 low, since their players' skills include that theme's stretched differentials. Claude, in building |
+| D117 | B1's standard error | The player's own standard deviation, floored at 1.5 strokes, times the square root of 2 over their cards: the index is itself a mean of about as many of their rounds. Without the factor a healthy synthetic field alerted on a player in 1 of 5 runs. It finds an index 6 strokes off in every run, and one 3.5 off in about half: 8 rounds of luck allow no finer. Claude, in building |
+| D118 | Who counts toward B3's day flag and B5 | Settled players only (8 or more counted rounds): a strong newcomer under the starting index takes cuts and moves several strokes by design. Their cuts are still listed. Claude, in building |
+| D119 | Computed or stored | Computed on each view from the stored rows, in one transaction; a snapshot table waits for trends. Claude, in building |
+| D120 | Raw or adjusted gross in A1, A2 and B1 | Adjusted, as stored with the round's step: the skill and the index are made of differentials from it, and the strokes the net double bogey cap took off a raw gross flagged a healthy synthetic field in B1 in 7 seeds of 8. The day's page shows both. jdharms, on review |
+| D121 | Which days a theme is judged on | Its last 6 days of the last 60, and only when it was played in the last 28: a retired or renamed theme's status would otherwise hold the section, and `/admin`, for good. A theme is its stored name, so a request tuned under it mixes old and new days for up to 6 of them, which is accepted. jdharms, on review |
 
 ### Match play results (2026-11-19)
 

@@ -4,11 +4,13 @@ golf-ratings: the competitive ratings from a copy of the site database.
     golf-ratings fit DB         every player's index and the vanilla courses' ratings
     golf-ratings estimate DB    estimate the model's parameters offline (--write saves them)
     golf-ratings backtest DB    replay the database day by day and weigh the rules
+    golf-ratings health DB      check the stored ratings, indexes and results
 
 The design is docs/competitive/design.md, Handicaps; the logic is in golf/ratings/.
 """
 
 import argparse
+import sqlite3
 import sys
 from dataclasses import replace
 from datetime import date
@@ -17,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from golf.randomizer.catalog import JP_ROM, US_ROM, Catalog
-from golf.ratings import backtest, estimate, sitedb
+from golf.ratings import backtest, estimate, health, sitedb
 from golf.ratings.index import ScoredRound, compute
 from golf.ratings.model import fit
 from golf.ratings.params import DEFAULT_PATH, Parameters
@@ -288,6 +290,119 @@ def cmd_backtest(args) -> None:
         print(f"  {band:16} {np.mean(v):+.2f}  sd {np.std(v):.2f}  (rounds {len(v)})")
 
 
+def _est(e, digits: int = 2) -> str:
+    return "-" if e is None else f"{e.value:.{digits}f} ± {e.se:.{digits}f}"
+
+
+def _print_day(cards, matches, holes, day: str) -> None:
+    rep = health.day_report(cards, matches, holes, day)
+    if rep is None:
+        sys.exit(f"no cards on {day}")
+    f = rep.fit
+    print(
+        f"{day} {f.theme}: par {f.par}, course rating {f.course_rating:.1f}, "
+        f"slope {f.slope:.3f}, {len(rep.players)} cards"
+    )
+    print(f"  A1 realized slope ratio {_est(f.ratio)}  [{rep.ratio_status.label}]")
+    print(
+        f"  A2 strokes over the rating {_est(f.rating_error, 1)}"
+        f"  [{rep.rating_status.label}]"
+    )
+    for flag in rep.flags:
+        print(f"  {flag.kind}: {flag.count} of {flag.field}  [{flag.status.label}]")
+    share = rep.share.share
+    if share is not None:
+        print(f"  stronger player's share {share.value:.2f} of {share.n} matches")
+    print(
+        f"\n  {'player':18}{'prior':>6}{'index':>7}{'hcp':>5}{'gross':>6}"
+        f"{'adj':>5}{'resid':>7}{'diff':>7}{'z':>6}{'cut':>5}{'after':>7}{'pts':>5}{'pos':>4}"
+    )
+    for p in rep.players:
+        c = p.card
+        z = "" if p.outlier is None else f"{p.outlier.z:+.1f}"
+        print(
+            f"  {c.name[:17]:18}{p.prior:6d}{_num(c.index_used):>7}"
+            f"{_num(c.handicap, 0):>5}{c.gross:6d}{_num(c.adjusted_gross, 0):>5}"
+            f"{_num(p.residual):>7}"
+            f"{_num(c.differential):>7}{z:>6}{_num(c.cut):>5}"
+            f"{_num(c.index_after):>7}{_num(c.points, 0):>5}{_num(c.position, 0):>4}"
+            f"  {' '.join(p.flags)}"
+        )
+    flagged = [h for h in rep.holes if h.flagged]
+    for h in flagged:
+        print(f"  hole {h.position}: {_est(h.residual)} over expected, z {h.z:+.1f}")
+
+
+def _num(v, digits: int = 1) -> str:
+    return "-" if v is None else f"{v:.{digits}f}"
+
+
+def cmd_health(args) -> None:
+    params = Parameters.load(args.params)
+    conn = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
+    try:
+        cards, matches = health.read(conn)
+        holes = health.read_holes(conn, args.day) if args.day else []
+    finally:
+        conn.close()
+    if not cards:
+        sys.exit("no rated daily cards")
+    if args.day:
+        _print_day(cards, matches, holes, args.day)
+        return
+    today = args.today or max(c.day for c in cards)
+    rep = health.report(cards, matches, today, params.index.soft_cap)
+    print(f"as of {today}; flags and lists from {rep.since}")
+    for s in rep.sections:
+        print(f"  {s.name}: {s.status.label}")
+    print("\nA1, A2 by theme (the last days of each, combined)")
+    for t in rep.themes:
+        share = t.share.share
+        print(
+            f"  {t.theme[:22]:23} days {len(t.days)}  slope ratio {_est(t.ratio)}"
+            f" [{t.ratio_status.label}]  over rating {_est(t.rating_error, 1)}"
+            f" [{t.rating_status.label}]"
+            + ("" if share is None else f"  share {share.value:.2f} ({share.n})")
+        )
+    print("\nB1 score against index, players flagged")
+    for p in rep.players:
+        if p.status > health.Status.OK:
+            print(
+                f"  {p.name[:22]:23} {p.residual.value:+.1f} against the field's "
+                f"{p.field:+.1f} over {p.residual.n} cards, z {p.z:+.1f}"
+                f"  [{p.status.label}]"
+            )
+    print("\nDays flagged (B2 outliers, B3 cuts)")
+    for f in rep.day_flags:
+        print(
+            f"  {f.day} {f.theme[:22]:23} {f.kind}: {f.count} of {f.field}"
+            f"  [{f.status.label}]"
+        )
+    print("\nB2 outlier differentials")
+    for o in rep.outliers:
+        print(
+            f"  {o.day} {o.name[:22]:23} {o.differential:+.1f} against "
+            f"{o.mean:+.1f} ± {o.sd:.1f}, z {o.z:+.1f}"
+        )
+    print("\nB3 exceptional cuts")
+    for c in rep.cuts:
+        print(
+            f"  {c.day} {c.name[:22]:23} {c.cut:.0f}"
+            + ("" if c.steady else "  (newcomer)")
+        )
+    print("\nB4 caps holding")
+    for c in rep.caps:
+        print(f"  {c.day} {c.name[:22]:23} {c.index:+.1f}, low {c.low_mark:+.1f}")
+    print("\nB5 big moves")
+    for m in rep.moves:
+        print(f"  {m.day} {m.name[:22]:23} {m.before:+.1f} -> {m.after:+.1f}")
+    share = rep.share
+    print(
+        f"\nC1 stronger player's share {_est(share.share)} over {share.matches}"
+        f" matches on {share.days} days  [{share.status.label}]"
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Competitive ratings from a copy of the site database."
@@ -329,6 +444,11 @@ def main(argv: list[str] | None = None) -> None:
         help="earlier rounds for a round to count in the integrity and par checks",
     )
     p.set_defaults(func=cmd_backtest)
+    p = sub.add_parser("health", help="check the stored ratings, indexes and results")
+    p.add_argument("db", help="a copy of the site database")
+    p.add_argument("--day", help="one day's checks, YYYY-MM-DD")
+    p.add_argument("--today", help="the day the report is as of (default: the last)")
+    p.set_defaults(func=cmd_health)
     args = parser.parse_args(argv)
     args.func(args)
 

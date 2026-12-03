@@ -13,12 +13,16 @@ from golf.randomizer.catalog import Catalog, HoleStore
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.manifest import SCHEMA
 from golf.randomizer.wind import compass
+from golf.ratings import health
 from golf.ratings.rules import DailyRules
+from server.admin_health import DayHealth, day_plot
 from server.app import create_app
 from server.config import Config
 from server.ratings import refit
+from server.routes import admin_pages
 from server.timings import Sample
 from tests.app_state import app_state
+from tests.synthetic_field import Field
 from tests.unit.server_app.helpers import (
     IPS,
     UNWRITTEN,
@@ -43,6 +47,7 @@ LISTS = (
     "/admin/metrics",
     "/admin/activity",
     "/admin/ratings",
+    "/admin/health",
 )
 
 
@@ -649,31 +654,38 @@ def test_a_player_without_daily_rounds_has_no_index_on_the_users_page(fake_build
     assert "data-round=" not in user
 
 
+def played_daily(client: TestClient) -> str:
+    """A rated seed made 2026-11-18's daily with rules, and alice's round of 5s on it;
+    signed in as admin. The day."""
+    rated_seed(client)
+    state = app_state(client)
+    # a new seed, rated as it is stored, made the day's daily with rules
+    daily = generate_seed(client)
+    rules = DailyRules.from_parameters(state.ratings.parameters)
+    with state.db.transaction() as conn:
+        conn.execute(
+            """
+            INSERT INTO dailies (day, theme_name, request, opens_at, closes_at,
+                                 created_at, rules)
+            VALUES ('2026-11-18', 'Theme', '{}', '2000-01-01T00:00:00Z',
+                    '2100-01-01T00:00:00Z', '2026-11-18T09:00:00Z', ?)
+            """,
+            (json.dumps(rules.to_json()),),
+        )
+        conn.execute(
+            "INSERT INTO daily_seeds (day, attempt, seed_id) VALUES (?, 1, ?)",
+            ("2026-11-18", daily),
+        )
+    client.get("/auth/login", params={"as": "alice"})
+    assert post_download(client, daily).status_code == 200
+    client.get(scan_path(client, daily, "alice", strokes=5))
+    sign_in(client, "admin")
+    return "2026-11-18"
+
+
 def test_a_daily_round_shows_in_the_players_index_table(fake_builder):
     with admin_client(fake_builder, strings=UNWRITTEN) as client:
-        rated_seed(client)
-        state = app_state(client)
-        # a new seed, rated as it is stored, made the day's daily with rules
-        daily = generate_seed(client)
-        rules = DailyRules.from_parameters(state.ratings.parameters)
-        with state.db.transaction() as conn:
-            conn.execute(
-                """
-                INSERT INTO dailies (day, theme_name, request, opens_at, closes_at,
-                                     created_at, rules)
-                VALUES ('2026-11-18', 'Theme', '{}', '2000-01-01T00:00:00Z',
-                        '2100-01-01T00:00:00Z', '2026-11-18T09:00:00Z', ?)
-                """,
-                (json.dumps(rules.to_json()),),
-            )
-            conn.execute(
-                "INSERT INTO daily_seeds (day, attempt, seed_id) VALUES (?, 1, ?)",
-                ("2026-11-18", daily),
-            )
-        client.get("/auth/login", params={"as": "alice"})
-        assert post_download(client, daily).status_code == 200
-        client.get(scan_path(client, daily, "alice", strokes=5))
-        sign_in(client, "admin")
+        played_daily(client)
         users = client.get("/admin/users").text
         alice = re.search(r'href="/admin/users/(\d+)">alice<', users)
         assert alice is not None
@@ -682,3 +694,80 @@ def test_a_daily_round_shows_in_the_players_index_table(fake_builder):
     [row] = re.findall(r"<tr data-round=[^>]*>", page)
     assert 'data-counts="true"' in row
     assert 'data-state="mismatch"' not in row
+
+
+# -- Ratings health ---------------------------------------------------------------------------
+
+
+def statuses(page: str, attribute: str) -> dict[str, str]:
+    """Each row's verdict, by the row's `attribute`."""
+    return dict(
+        re.findall(
+            rf'<tr {attribute}="([^"]+)"[^>]*>.*?data-status="(\w+)"', page, re.S
+        )
+    )
+
+
+def test_a_dailys_health_page_lists_its_cards(fake_builder):
+    with admin_client(fake_builder, strings=UNWRITTEN) as client:
+        day = played_daily(client)
+        page = client.get(f"/admin/dailies/{day}/health")
+        dailies = client.get("/admin/dailies").text
+        home = client.get("/admin").text
+        assert client.get("/admin/dailies/2026-11-19/health").status_code == 404
+        assert client.get("/admin/dailies/not-a-day/health").status_code == 404
+        sign_in(client, "alice")
+        assert client.get(f"/admin/dailies/{day}/health").status_code == 404
+    assert page.status_code == 200
+    assert len(re.findall(r"<tr data-player=", page.text)) == 1
+    assert len(re.findall(r"<tr data-hole=", page.text)) == 18
+    # one card: nothing to judge the day by
+    assert 'data-status="insufficient"' in page.text
+    assert f'href="/admin/dailies/{day}/health"' in dailies
+    seed = re.search(
+        rf'<tr id="daily-{day}">.*?href="/admin/seeds/(\w+)"', dailies, re.S
+    )
+    assert seed is not None
+    assert f'href="/admin/seeds/{seed[1]}"' in page.text
+    assert f'href="/h/{seed[1]}"' in page.text
+    assert health_state(home, "checks") is None
+
+
+def test_the_health_page_shows_a_themes_alert(fake_builder, monkeypatch):
+    field = Field(slope_error={"Fri": 1.6}, index_offset={"p3": 6.0})
+    cards, matches, holes = field.build()
+    report = health.report(cards, matches, field.last_day, 3.0)
+    monkeypatch.setattr(admin_pages, "health_report", lambda *_: report)
+    with admin_client(fake_builder, strings=UNWRITTEN) as client:
+        sign_in(client, "admin")
+        page = client.get("/admin/health").text
+        home = client.get("/admin").text
+    themes = statuses(page, "data-theme")
+    assert themes["Fri"] == "alert"
+    assert {v for k, v in themes.items() if k != "Fri"} <= {"ok", "warn"}
+    assert statuses(page, "data-player")["p3"] == "alert"
+    assert statuses(page, "data-section")["1"] == "alert"
+    assert health_state(home, "checks") == "attention"
+    assert 'href="/admin/dailies/2026-11-20/health"' in page
+
+
+def test_a_days_health_page_draws_its_plot(fake_builder, monkeypatch):
+    field = Field(slope_error={"Fri": 1.6})
+    cards, matches, holes = field.build()
+    day = "2026-11-20"
+    rep = health.day_report(cards, matches, holes[day], day)
+    assert rep is not None
+    found = DayHealth(rep, day_plot(rep.fit, {}), "abc123")
+    monkeypatch.setattr(admin_pages, "day_health", lambda *_: found)
+    with admin_client(fake_builder, strings=UNWRITTEN) as client:
+        sign_in(client, "admin")
+        page = client.get(f"/admin/dailies/{day}/health").text
+    checks = statuses(page, "data-check")
+    assert checks["slope"] == "alert"
+    assert 'href="/admin/seeds/abc123"' in page
+    assert 'href="/h/abc123"' in page
+    # the signed columns say which way is better on hover
+    assert '<abbr title="How far this hole played from the day&#39;s other holes' in page
+    assert page.count("<circle") == len(rep.fit.points)
+    assert 'class="fitted"' in page
+    assert len(re.findall(r"<tr data-player=", page)) == len(rep.players)

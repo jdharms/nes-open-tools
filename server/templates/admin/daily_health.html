@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% import "admin/_admin.html" as admin %}
+{% block title %}{{ day }} health - Admin{% endblock %}
+{% block content %}
+  {{ admin.nav() }}
+  {% set rep = health.report %}
+  {% set fit = rep.fit %}
+  <hgroup>
+    <h1>{{ day }}: {{ fit.theme }}</h1>
+    <p>
+      {% if health.seed_id %}Seed <a href="/admin/seeds/{{ health.seed_id }}"><code>{{ health.seed_id }}</code></a>, par{% else %}Par{% endif %} {{ fit.par }}, course rating {{ "%.1f"|format(fit.course_rating) }}, slope {{ fit.slope|golf_slope }}, {{ rep.players|length }} cards.
+      {% if health.seed_id %}<a href="/h/{{ health.seed_id }}">Seed page</a> ·{% endif %}
+      <a href="/admin/health">Ratings health</a> · <a href="/admin/dailies#daily-{{ day }}">Dailies</a>
+    </p>
+  </hgroup>
+
+  <section>
+    <h2>The day's ratings</h2>
+    <p>
+      Each card's adjusted gross (each hole no worse than a net double bogey) against the player's skill from elsewhere: the mean of their differentials on other themes, needing {{ thresholds.skill_rounds }}.
+      The day alone is judged here; the theme's days together on <a href="/admin/health">the health page</a>.
+    </p>
+    <div class="overflow-auto">
+      <table class="admin-counts">
+        <tbody>
+          <tr data-check="slope">
+            <th scope="row">{{ admin.note('Slope ratio', "How much the day separated strong and weak players, against how much its slope says. Above 1: they finished further apart than the slope allows, so the slope is too small and strong players' differentials come out too good. Below 1: the slope is too big. Healthy is about 1.") }}</th>
+            <td class="num">{{ admin.estimate(fit.ratio) }}</td>
+            <td>{{ admin.status(rep.ratio_status) }}</td>
+          </tr>
+          <tr data-check="rating">
+            <th scope="row">{{ admin.note('Strokes over the rating', "How many strokes harder the day played than its course rating says, against the same players' other rounds. +: harder than rated. −: easier. Healthy is about 0.") }}</th>
+            <td class="num">{{ admin.estimate(fit.rating_error, "%+.1f", "%.1f") }}</td>
+            <td>{{ admin.status(rep.rating_status) }}</td>
+          </tr>
+          {% for flag in rep.flags %}
+            <tr data-check="{{ flag.kind }}">
+              <th scope="row">
+                {% if flag.kind == "outliers" %}
+                  Rounds far better than the players' others
+                {% else %}
+                  Settled players cut
+                {% endif %}
+              </th>
+              <td class="num">{{ flag.count }} of {{ flag.field }}</td>
+              <td>{{ admin.status(flag.status) }}</td>
+            </tr>
+          {% endfor %}
+          <tr data-check="share">
+            <th scope="row">The lower index's share of points</th>
+            <td class="num">
+              {% if rep.share.share is not none %}
+                {{ "%.0f%%"|format(100 * rep.share.share.value) }} of {{ rep.share.matches }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    {% if health.plot %}
+      {% set plot = health.plot %}
+      <figure>
+        <svg class="health-plot"
+             viewBox="0 0 {{ plot.width }} {{ plot.height }}"
+             role="img"
+             aria-label="Adjusted gross against skill from elsewhere">
+          <line class="axis" x1="{{ plot.left }}" y1="{{ plot.bottom }}" x2="{{ plot.right }}" y2="{{ plot.bottom }}" />
+          <line class="axis" x1="{{ plot.left }}" y1="{{ plot.top }}" x2="{{ plot.left }}" y2="{{ plot.bottom }}" />
+          {% for tick in plot.x_ticks %}
+            <text class="tick" x="{{ tick.at }}" y="{{ plot.bottom + 16 }}" text-anchor="middle">{{ tick.label }}</text>
+          {% endfor %}
+          {% for tick in plot.y_ticks %}
+            <text class="tick" x="{{ plot.left - 6 }}" y="{{ tick.at + 4 }}" text-anchor="end">{{ tick.label }}</text>
+          {% endfor %}
+          <text class="tick" x="{{ (plot.left + plot.right) / 2 }}" y="{{ plot.height - 4 }}" text-anchor="middle">skill from elsewhere</text>
+          <line class="stored" x1="{{ plot.stored.x1 }}" y1="{{ plot.stored.y1 }}" x2="{{ plot.stored.x2 }}" y2="{{ plot.stored.y2 }}" />
+          {% if plot.fitted %}
+            <line class="fitted" x1="{{ plot.fitted.x1 }}" y1="{{ plot.fitted.y1 }}" x2="{{ plot.fitted.x2 }}" y2="{{ plot.fitted.y2 }}" />
+          {% endif %}
+          {% for p in plot.points %}
+            <circle cx="{{ p.x }}" cy="{{ p.y }}" r="4">
+            <title>{{ p.name }}: {{ p.adjusted }}, skill {{ "%+.1f"|format(p.skill) }}</title>
+            </circle>
+          {% endfor %}
+          <text class="legend stored" x="{{ plot.left + 8 }}" y="14">— stored rating and slope</text>
+          <text class="legend fitted" x="{{ plot.left + 8 }}" y="30">— fitted to the day</text>
+        </svg>
+      </figure>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Players</h2>
+    <p>
+      Adjusted is the gross with each hole no worse than a net double bogey. Over index is the adjusted gross less what the index predicts. z is the differential against the player's others.
+    </p>
+    <div class="overflow-auto">
+      <table class="striped admin-index" data-table="players">
+        <thead>
+          <tr>
+            <th scope="col" class="num">Pos</th>
+            <th scope="col">Player</th>
+            <th scope="col" class="num">Rounds</th>
+            <th scope="col" class="num">Index</th>
+            <th scope="col" class="num">Hcp</th>
+            <th scope="col" class="num">Gross</th>
+            <th scope="col" class="num">Adjusted</th>
+            <th scope="col" class="num">Expected</th>
+            <th scope="col" class="num">{{ admin.note('Over index', "Adjusted gross minus what the player's index predicts. +: they scored worse than their index. −: better.") }}</th>
+            <th scope="col" class="num">{{ admin.note('Skill elsewhere', "The mean of the player's differentials on other themes: their level measured away from this day's kind of course. Lower is better, as with an index.") }}</th>
+            <th scope="col" class="num">{{ admin.note('Differential', "What this round played to, on the index's scale. Lower is better, as with an index.") }}</th>
+            <th scope="col" class="num">{{ admin.note('z', "This differential against the player's other differentials, in standard deviations. −: a better round than usual. +: worse. ±2.5 or more is an outlier.") }}</th>
+            <th scope="col" class="num">Cut</th>
+            <th scope="col" class="num">Index after</th>
+            <th scope="col" class="num">Points</th>
+            <th scope="col">Flags</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in rep.players %}
+            {% set c = p.card %}
+            <tr data-player="{{ c.player }}">
+              <td class="num">{{ c.position if c.position is not none else "-" }}</td>
+              <td><a href="/admin/users/{{ c.player }}">{{ c.name }}</a></td>
+              <td class="num">{{ p.prior }}</td>
+              <td class="num">{{ "%+.1f"|format(c.index_used) if c.index_used is not none else "-" }}</td>
+              <td class="num">{{ c.handicap if c.handicap is not none else "-" }}</td>
+              <td class="num">{{ c.gross }}</td>
+              <td class="num">{{ c.adjusted_gross if c.adjusted_gross is not none else "-" }}</td>
+              <td class="num">{{ "%.1f"|format(p.expected) if p.expected is not none else "-" }}</td>
+              <td class="num">{{ "%+.1f"|format(p.residual) if p.residual is not none else "-" }}</td>
+              <td class="num">{{ "%+.1f"|format(p.skill) if p.skill is not none else "-" }}</td>
+              <td class="num">{{ "%+.1f"|format(c.differential) if c.differential is not none else "-" }}</td>
+              <td class="num">{{ "%+.1f"|format(p.outlier.z) if p.outlier is not none else "-" }}</td>
+              <td class="num">{{ "%.0f"|format(c.cut) if c.cut else "" }}</td>
+              <td class="num">{{ "%+.1f"|format(c.index_after) if c.index_after is not none else "-" }}</td>
+              <td class="num">{{ c.points if c.points is not none else "-" }}</td>
+              <td>{{ p.flags|join(", ") }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if rep.holes %}
+    <section>
+      <h2>Holes</h2>
+      <p>
+        Over expected is the field's mean strokes less what each player's index predicts on the hole. z is against the day's mean over its holes; {{ thresholds.hole_sigmas }} or more is flagged.
+      </p>
+      <div class="overflow-auto">
+        <table class="striped admin-index" data-table="holes">
+          <thead>
+            <tr>
+              <th scope="col" class="num">Hole</th>
+              <th scope="col" class="num">Par</th>
+              <th scope="col" class="num">Rating</th>
+              <th scope="col" class="num">Spread</th>
+              <th scope="col" class="num">{{ admin.note('Over expected', "The field's mean strokes on the hole minus what each player's index predicts there. +: the hole played harder than rated. −: easier.") }}</th>
+              <th scope="col" class="num">{{ admin.note('z', "How far this hole played from the day's other holes, in standard errors, once whatever hit every hole alike is taken out. +: harder than the other holes. −: easier. ±3 or more is flagged; one such hole on a day is ordinary.") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in rep.holes %}
+              <tr data-hole="{{ h.position }}"
+                  {% if h.flagged %}data-state="attention"{% endif %}>
+                <td class="num">{{ h.position }}</td>
+                <td class="num">{{ h.par }}</td>
+                <td class="num">{{ "%.2f"|format(h.rating) }}</td>
+                <td class="num">{{ "%.2f"|format(h.spread) }}</td>
+                <td class="num">{{ admin.estimate(h.residual) }}</td>
+                <td class="num" {% if h.flagged %}data-state="attention"{% endif %}>
+                  {{ "%+.1f"|format(h.z) if h.z is not none else "-" }}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

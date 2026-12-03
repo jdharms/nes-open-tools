@@ -36,7 +36,10 @@
           {% for row in dailies %}
             {% set day = row.daily %}
             <tr id="daily-{{ day.day.isoformat() }}">
-              <td>{{ day.day.isoformat() }}</td>
+              <td>
+                {{ day.day.isoformat() }}
+                {% if row.cards %}<br><small><a href="/admin/dailies/{{ day.day.isoformat() }}/health">health</a></small>{% endif %}
+              </td>
               <td>{{ day.theme.name }}</td>
               <td>
                 <a href="/admin/seeds/{{ day.seed_id }}"><code>{{ day.seed_id }}</code></a>{% if day.rerun %} rerun{% endif %}

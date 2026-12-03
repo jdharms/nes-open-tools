@@ -1203,3 +1203,59 @@ table.holes .hole-author {
     display: block;
   }
 }
+
+/* Ratings health: a check's verdict, and a day's plot of gross against skill. */
+.health-status[data-status="ok"] {
+  color: var(--pico-ins-color);
+}
+
+.health-status[data-status="warn"] {
+  padding: 0 0.3em;
+  background-color: var(--pico-mark-background-color);
+  color: var(--pico-mark-color);
+}
+
+.health-status[data-status="alert"] {
+  color: var(--pico-del-color);
+  font-weight: bold;
+}
+
+.health-status[data-status="insufficient"] {
+  color: var(--pico-muted-color);
+}
+
+svg.health-plot {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  font-size: 11px;
+}
+
+svg.health-plot .axis {
+  stroke: var(--pico-muted-border-color);
+}
+
+svg.health-plot .tick {
+  fill: var(--pico-muted-color);
+}
+
+svg.health-plot circle {
+  fill: var(--pico-primary);
+}
+
+svg.health-plot line.stored {
+  stroke: var(--pico-muted-color);
+  stroke-dasharray: 6 4;
+}
+
+svg.health-plot line.fitted {
+  stroke: var(--pico-del-color);
+}
+
+svg.health-plot text.legend.stored {
+  fill: var(--pico-muted-color);
+}
+
+svg.health-plot text.legend.fitted {
+  fill: var(--pico-del-color);
+}

@@ -77,6 +77,11 @@
               {% endif %}
             </td>
           </tr>
+          <tr data-health="checks"
+              {% if checks >= 2 %}data-state="attention"{% endif %}>
+            <th scope="row"><a href="/admin/health">Ratings health</a></th>
+            <td class="num">{{ admin.status(checks) }}</td>
+          </tr>
           <tr data-health="parameters"
               {% if health.estimate_doubled %}data-state="attention"{% endif %}>
             <th scope="row">Parameters</th>
