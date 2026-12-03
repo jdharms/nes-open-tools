@@ -4,6 +4,7 @@
   },
   "index": {
     "best_of": 10,
+    "caps": false,
     "exceptional": [
       7.0,
       10.0

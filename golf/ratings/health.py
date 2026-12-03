@@ -526,7 +526,8 @@ class Cut:
 
 @dataclass(frozen=True)
 class Cap:
-    """B4: an index more than the soft cap over its player's low mark."""
+    """B4: an index more than the soft cap over its player's low mark: held by the caps,
+    or what they would hold while they are off."""
 
     day: str
     player: str

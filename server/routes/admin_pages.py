@@ -199,6 +199,7 @@ def admin_router(templates: Jinja2Templates) -> APIRouter:
                 "pipeline": Status.WARN if pipeline.needs_attention else Status.OK,
                 "thresholds": DEFAULT,
                 "warn": Status.WARN,
+                "caps": parameters_of(request).index.caps,
             },
         )
 

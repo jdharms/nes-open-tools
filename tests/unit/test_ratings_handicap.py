@@ -16,7 +16,7 @@ from golf.ratings.index import (
     counting,
     differential,
 )
-from golf.ratings.params import IndexRules
+from golf.ratings.params import DEFAULT_PATH, IndexRules, Parameters
 from golf.ratings.seed import HoleRating, SeedRating, stroke_indexes
 
 PARS = [4, 3, 5, 4, 4, 3, 4, 5, 4] * 2
@@ -98,6 +98,22 @@ def test_caps_above_the_low_mark():
     assert capped(4.0, 0.0, rules) == pytest.approx(3.5)
     assert capped(20.0, 0.0, rules) == pytest.approx(5.0)
     assert capped(20.0, None, rules) == 20.0
+
+
+def test_caps_off_keep_the_low_mark_and_limit_nothing():
+    """ADR 0038: with the caps off, the low mark is still kept, and a player well past it
+    holds the index their rounds give."""
+    honest = rounds_at([10] * 21)
+    on = compute(honest, IndexRules(low_min_rounds=20))
+    off = compute(honest, IndexRules(low_min_rounds=20, caps=False))
+    assert capped(20.0, 0.0, IndexRules(caps=False)) == 20.0
+    assert on.low_mark is not None and off.low_mark == on.low_mark
+    assert on.index == pytest.approx(on.low_mark + 5)
+    assert off.index == pytest.approx(10, abs=0.5)
+
+
+def test_the_sites_parameters_have_the_caps_off():
+    assert Parameters.load(DEFAULT_PATH).index.caps is False
 
 
 def test_low_mark_needs_enough_rounds():

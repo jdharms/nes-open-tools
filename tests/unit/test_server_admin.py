@@ -694,6 +694,7 @@ def test_a_daily_round_shows_in_the_players_index_table(fake_builder):
     [row] = re.findall(r"<tr data-round=[^>]*>", page)
     assert 'data-counts="true"' in row
     assert 'data-state="mismatch"' not in row
+    assert 'data-caps="off"' in page
 
 
 # -- Ratings health ---------------------------------------------------------------------------
@@ -749,6 +750,8 @@ def test_the_health_page_shows_a_themes_alert(fake_builder, monkeypatch):
     assert statuses(page, "data-section")["1"] == "alert"
     assert health_state(home, "checks") == "attention"
     assert 'href="/admin/dailies/2026-11-20/health"' in page
+    # the site's parameters have the caps off (ADR 0038): B4 lists whom they would hold
+    assert '<h3 data-caps="off">' in page
 
 
 def test_a_days_health_page_draws_its_plot(fake_builder, monkeypatch):
@@ -767,7 +770,9 @@ def test_a_days_health_page_draws_its_plot(fake_builder, monkeypatch):
     assert 'href="/admin/seeds/abc123"' in page
     assert 'href="/h/abc123"' in page
     # the signed columns say which way is better on hover
-    assert '<abbr title="How far this hole played from the day&#39;s other holes' in page
+    assert (
+        '<abbr title="How far this hole played from the day&#39;s other holes' in page
+    )
     assert page.count("<circle") == len(rep.fit.points)
     assert 'class="fitted"' in page
     assert len(re.findall(r"<tr data-player=", page)) == len(rep.players)

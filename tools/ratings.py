@@ -390,7 +390,11 @@ def cmd_health(args) -> None:
             f"  {c.day} {c.name[:22]:23} {c.cut:.0f}"
             + ("" if c.steady else "  (newcomer)")
         )
-    print("\nB4 caps holding")
+    print(
+        "\nB4 caps holding"
+        if params.index.caps
+        else "\nB4 caps that would hold (caps off)"
+    )
     for c in rep.caps:
         print(f"  {c.day} {c.name[:22]:23} {c.index:+.1f}, low {c.low_mark:+.1f}")
     print("\nB5 big moves")

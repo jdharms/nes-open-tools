@@ -50,6 +50,7 @@
       {% else %}
         {{ handicap.rounds_to_low_mark }} more round{{ 's' if handicap.rounds_to_low_mark != 1 }} before a low mark.
       {% endif %}
+      {% if not handicap.caps %}<span data-caps="off">The caps above the low mark are off: it is kept and shown, and limits nothing.</span>{% endif %}
       {% if handicap.start_weight %}Starting index still worth {{ '%.1f' % handicap.start_weight }} rounds.{% endif %}
       <br>
       <small>Recomputed under the current rules (parameters <code>{{ handicap.parameters_hash[:12] }}</code>); "card" columns are what each card stored when it was filled.</small>

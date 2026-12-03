@@ -110,7 +110,7 @@ def low_mark(
 
 
 def capped(index: float, low: float | None, rules: IndexRules) -> float:
-    if low is None:
+    if low is None or not rules.caps:
         return index
     if rules.soft_cap is not None and index - low > rules.soft_cap:
         index = low + rules.soft_cap + (index - low - rules.soft_cap) / 2

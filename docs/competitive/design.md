@@ -524,7 +524,7 @@ golfer recognizes.
 | Allowance | 95% in individual stroke play | 90%, for a target (The allowance) |
 | Hole cap for the index | Net double bogey | The same |
 | Exceptional score reduction | A differential 7.0 better than the index takes 1.0 off the record, 10.0 better takes 2.0 | The same |
-| Low-mark caps | A rise past 3 counts half; never more than 5 | The same |
+| Low-mark caps | A rise past 3 counts half; never more than 5 | The same numbers, off: the low mark is kept and shown, and limits nothing (ADR 0038) |
 | Low mark's window | 365 days | The same |
 | Rounds before a low mark exists | 20 | The same |
 | Indexes the low mark counts | Every one in its window | Those from a player's 8th counted round, once the starting index has faded (ADR 0037) |
@@ -585,7 +585,10 @@ last 8 rounds, one round thrown by 15 strokes moves an index about 2 strokes.
   that day's standing and every match in it.
 - **A cap on each hole.** For the index, a hole counts no worse than a net double bogey.
 - **A cap above the low mark.** Past 3 strokes over a player's low mark, a rise in index
-  counts half; it never exceeds 5 over. The numbers are the World Handicap System's and
+  counts half; it never exceeds 5 over. **Off since 2026-12-03 (ADR 0038):** the low mark
+  takes the moment rating errors flattered a player most and the caps hold it for a year,
+  and nothing suggests anyone raising their index. The low mark is still kept and shown,
+  and the health page lists whom the caps would hold. The numbers are the World Handicap System's and
   need tuning for a field that is still improving. A low mark exists once a player has
   20 rounds, and counts only the indexes they held from their 8th: before that the
   starting index pulls a weak newcomer's index toward scratch, and the caps would hold

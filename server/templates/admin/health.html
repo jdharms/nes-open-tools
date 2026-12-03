@@ -239,8 +239,13 @@
       <p>None.</p>
     {% endif %}
 
-    <h3>Caps holding</h3>
-    <p>An index more than the soft cap over its player's low mark.</p>
+    {% if caps %}
+      <h3 data-caps="on">Caps holding</h3>
+      <p>An index more than the soft cap over its player's low mark.</p>
+    {% else %}
+      <h3 data-caps="off">Caps that would hold</h3>
+      <p>An index more than the soft cap over its player's low mark. The caps are off, so none of these is held: each is what turning them on would limit.</p>
+    {% endif %}
     {% if report.caps %}
       <div class="overflow-auto">
         <table class="striped admin-index" data-table="caps">

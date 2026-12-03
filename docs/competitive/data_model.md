@@ -161,8 +161,8 @@ a counted round stores its step in the player's index too. Neither is computed a
 - **A player's index** is read from the stored rows of their counted rounds still in
   `rounds`, on days not withdrawn, in `received_at` order: each stored differential,
   each stored cut taken off the differentials in the record at that point, the best 8
-  of the last 10 blended with the starting index, and the caps over the low mark, under
-  the current index rules (`replay` in `golf/ratings/index.py`). While nothing has been voided or withdrawn and the rules have not
+  of the last 10 blended with the starting index, and the caps over the low mark when
+  the rules turn them on (off since ADR 0038), under the current index rules (`replay` in `golf/ratings/index.py`). While nothing has been voided or withdrawn and the rules have not
   changed, that is the latest row's `index_after`.
 - **A void, a restore or a withdrawn day** changes which rows the read includes, and
   nothing else: later rounds keep the index they were scored with, and no row is

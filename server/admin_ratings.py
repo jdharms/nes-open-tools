@@ -451,6 +451,8 @@ class UserIndex:
     start_weight: float
     #: counted rounds still needed before a low mark; 0 once one can be set
     rounds_to_low_mark: int
+    #: whether the caps above the low mark apply (ADR 0038)
+    caps: bool
     parameters_hash: str
     #: the last INDEX_ROWS counted rounds, newest first
     rows: list[IndexRow]
@@ -530,6 +532,7 @@ def user_index(db: Database, user_id: int, parameters: Parameters) -> UserIndex:
         state=state,
         start_weight=start_weight(rules, state.rounds_counted),
         rounds_to_low_mark=max(0, rules.low_min_rounds - state.rounds_counted),
+        caps=rules.caps,
         parameters_hash=parameters.digest(),
         rows=list(reversed(rows))[:INDEX_ROWS],
         uncounted=uncounted,

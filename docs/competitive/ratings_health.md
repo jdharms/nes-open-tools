@@ -124,7 +124,8 @@ newcomer playing well under the starting index takes one by design.
 
 **B4. Caps.** A player whose index stands more than the soft cap over their low mark,
 so the cap is holding them. Listed: the cap is meant to bind rarely, so each is a real
-slump or an artifact to look into.
+slump or an artifact to look into. While the caps are off (ADR 0038), the list shows
+whom they would hold: the evidence for turning them on.
 
 **B5. Big moves.** A steady-state round that moved its player's index by 2 or more
 strokes. Listed. A newcomer's index moves that far by design.

@@ -66,6 +66,9 @@ class IndexRules:
     #: None turns a cap off
     soft_cap: float | None = 3.0
     hard_cap: float | None = 5.0
+    #: whether the caps above apply. Off, the low mark is still kept with every step
+    #: and shown, and the caps keep their numbers for when they are turned on (ADR 0038)
+    caps: bool = True
     #: the low mark is the lowest index of this many days, once a player has
     #: `low_min_rounds` counted rounds
     low_window_days: int = 365

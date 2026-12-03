@@ -142,6 +142,8 @@ tasks 54 to 56 built the same day.
 | 33 | Teams: a daily's field paired for net best ball, or a month between two balanced sides | 31 |
 | 34 | **Tested 2026-12-02, not adopted** (ADR 0037): a spread for each layout, and one for each par, predicted held-out holes no better than one gamma. Test again as the field grows. At the next re-estimate, test a spread for each layout beyond what its rating predicts, `spread = 1 + gamma * (rating - 4) + extra(layout)`, with the extras a random effect shrunk toward 0, as the month group is: the water-carry hole that separates players more than its difficulty says. `golf-ratings estimate` reports how much layouts' spreads vary and how far real seeds' slopes move. Adopt it if slopes move 0.05 or more and the backtest is clearly fairer (design.md, Fitting) | 5 |
 | 35 | Choose the net card's layout from players' feedback: combined, the default, or separate (D86). Delete the other, the `?net=` switch and `NET_LAYOUT` in `server/routes/round_pages.py`, and any string key only the other uses | 23 |
+| 58 | The rating correction operation, [rating_corrections.md](rating_corrections.md): correct stored seeds' course ratings or slopes by a recorded, previewed, revertible operation, replaying the affected players' indexes and keeping shown results. Built when the first error needs it | 51, 54 |
+| 59 | Exclusion: a day's results kept, counted toward no index ([rating_corrections.md](rating_corrections.md), Exclusion) | 47 |
 
 ## Milestones
 
