@@ -22,7 +22,7 @@ from golf.randomizer.catalog import JP_ROM, US_ROM, Catalog
 from golf.ratings import backtest, estimate, health, sitedb
 from golf.ratings.index import ScoredRound, compute
 from golf.ratings.model import fit
-from golf.ratings.params import DEFAULT_PATH, Parameters
+from golf.ratings.params import DEFAULT_PATH, LEARNING, Parameters
 from golf.ratings.reference import course_slots, reference_slots
 from golf.ratings.seed import rate_seed
 
@@ -115,7 +115,7 @@ def cmd_estimate(args) -> None:
         m, se = found.mirrored
         print(f"  mirrored term {m:+.3f} +/- {se:.3f} per hole (holes as independent)")
     paired = estimate.mirrored_paired(
-        [r.observations() for r in data.rounds], reference, p
+        sitedb.round_observations(data.rounds), reference, p
     )
     print(
         f"  mirrored, paired within {paired.rounds} rounds with both kinds: "
@@ -123,22 +123,25 @@ def cmd_estimate(args) -> None:
         "(the test that decides mirror_term)"
     )
 
-    print("\nskill by month:")
-    monthly = estimate.em(obs, reference, p, month=True)
-    # both under EM's own gamma, so only the month group differs
-    base_fit, month_fit = found.model, monthly.model
-    diffs = np.array(
-        [
-            rate_seed(month_fit, data.seeds[s]).course_rating
-            - rate_seed(base_fit, data.seeds[s]).course_rating
-            for s in sorted(data.live_seeds)
-        ]
-    )
-    print(
-        f"  month spread {monthly.params.tau2['month'] ** 0.5:.3f} per hole; live seeds' "
-        f"course ratings move {abs(diffs).mean():.2f} on average, {abs(diffs).max():.2f} at "
-        "most (one stroke or more adopts it)"
-    )
+    if LEARNING in p.tau2:
+        print("\nplayers learning:")
+        single = estimate.em(obs, reference, p, learning=False)
+        # both under EM's own gamma, so only the learning terms differ
+        diffs = np.array(
+            [
+                rate_seed(found.model, data.seeds[s]).course_rating
+                - rate_seed(single.model, data.seeds[s]).course_rating
+                for s in sorted(data.live_seeds)
+            ]
+        )
+        spread = diffs - diffs.mean()
+        print(
+            f"  the field's rate {found.model.learning:+.3f} per hole per unit behind, "
+            f"players' around it {p.tau2[LEARNING] ** 0.5:.3f}; against one skill for "
+            f"all time, live seeds' course ratings move {diffs.mean():+.2f} on average, "
+            f"and {abs(spread).mean():.2f} on average and {abs(spread).max():.2f} at most "
+            "about that"
+        )
 
     courses(catalog, fit(obs, p, reference))
     if args.write:

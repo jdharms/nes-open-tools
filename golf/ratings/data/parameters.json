@@ -26,20 +26,21 @@
   "model": {
     "gamma": 0.26,
     "mirror_term": false,
-    "sigma2": 1.1232483901241734,
+    "sigma2": 1.0793850976273505,
     "tau2": {
-      "layout": 0.12330750823640388,
-      "pin": 0.021734269514729312,
-      "skill": 0.9756487573631552,
-      "terrain": 0.03066214852470943
+      "layout": 0.1527973884558154,
+      "learning": 0.024089654831347465,
+      "pin": 0.013509496642936632,
+      "skill": 0.8897651489977179,
+      "terrain": 0.005889529115932497
     }
   },
   "provenance": {
     "database": "golf_site.db",
-    "em_steps": 68,
-    "estimated": "2026-12-02",
-    "gamma": "fitted on the daily rounds, 0.258, rounded to the slope correction's 0.26 (ADR 0037)",
-    "latest_round": "2026-12-02T06:42:36Z",
-    "rounds": 521
+    "em_steps": 236,
+    "estimated": "2026-12-03",
+    "gamma": "fitted on the daily rounds, 0.297, kept at 0.26 until the next re-estimate (ADR 0039)",
+    "latest_round": "2026-12-03T13:49:42Z",
+    "rounds": 538
   }
 }

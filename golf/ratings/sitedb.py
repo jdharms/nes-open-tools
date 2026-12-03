@@ -6,6 +6,12 @@ with the holes they were played on, and the slots of every seed.
 A hole that is mirrored and nothing else is keyed by its unmirrored twin's content hash,
 from the catalog, so the two are rated as one hole (docs/competitive/design.md, Rating
 holes and courses).
+
+Every round is read, but only rounds on a seed with a full bag become observations: the
+model knows nothing of clubs, so a round played with some banned would teach it that the
+holes are harder than they are (docs/competitive/design.md, Fitting). Those rounds still
+count toward how many rounds a player has played, where each score sits on their
+learning curve.
 """
 
 import json
@@ -15,14 +21,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from golf.randomizer.catalog import Catalog
+from golf.randomizer.manifest import ClubRules
 
-from .model import Observation, Slot
+from .model import Observation, Slot, behind
 
 MIRROR_PREFIX = "mirror@"
 
 _SLOTS_SQL = """
 select seed_id, position, hole_id, transforms, data_hash, pin_index, par,
-       distance, wind_speed
+       distance, wind_speed, wind_direction
 from seed_holes order by seed_id, position
 """
 
@@ -56,21 +63,39 @@ class PlayedRound:
     strokes: tuple[int, ...]
     #: whether it is a daily round: it has a card on a day not withdrawn
     daily: bool = False
+    #: whether its seed lets every player carry any 14 clubs; only these are fitted
+    full_bag: bool = True
 
     @property
     def par(self) -> int:
         return sum(s.par for s in self.slots)
 
-    def observations(self) -> list[Observation]:
-        month = self.received_at[:7]
+    def observations(self, behind: float = 0.0) -> list[Observation]:
         return [
-            Observation(self.player, month, slot, strokes, self.daily)
+            Observation(self.player, slot, strokes, self.daily, behind)
             for slot, strokes in zip(self.slots, self.strokes, strict=True)
         ]
 
 
+def round_observations(rounds: Sequence[PlayedRound]) -> list[list[Observation]]:
+    """The fitted rounds' hole scores, a list per round: every round on a full bag, each
+    placed on its player's learning curve by the rounds of theirs among `rounds`, in the
+    order received."""
+    before: dict[str, int] = {}
+    count: dict[str, int] = {}
+    for r in sorted(rounds, key=lambda r: (r.received_at, r.id)):
+        before[r.id] = count.get(r.player, 0)
+        count[r.player] = before[r.id] + 1
+    return [
+        r.observations(behind(before[r.id], count[r.player] - 1))
+        for r in rounds
+        if r.full_bag
+    ]
+
+
 def observations(rounds: Sequence[PlayedRound]) -> list[Observation]:
-    return [o for r in rounds for o in r.observations()]
+    """`round_observations`, flattened."""
+    return [o for r in round_observations(rounds) for o in r]
 
 
 def terrain_key(
@@ -106,11 +131,18 @@ def slot_from(
     par: int,
     distance: int | None,
     wind: int,
+    direction: int,
 ) -> Slot:
     """The slot a `seed_holes` row was played as, `transforms` as its JSON text."""
     twin = catalog[hole_id].content_hash if hole_id in catalog else None
     terrain, mirrored = terrain_key(json.loads(transforms), data_hash, twin)
-    return Slot(hole_id, terrain, pin, par, distance or 0, wind, mirrored)
+    return Slot(hole_id, terrain, pin, par, distance or 0, wind, mirrored, direction)
+
+
+def full_bag(clubs: str | None) -> bool:
+    """Whether a manifest's club rules, as their JSON text, are the full bag. A manifest
+    from before club rules has none."""
+    return clubs is None or ClubRules.from_json(json.loads(clubs)) == ClubRules()
 
 
 def load(db_path: Path | str, catalog: Catalog | None = None) -> SiteData:
@@ -132,6 +164,12 @@ def read(db: sqlite3.Connection, catalog: Catalog | None = None) -> SiteData:
         row[0] for row in db.execute("select id from seeds where withdrawn_at is null")
     )
     created = dict(db.execute("select id, created_at from seeds").fetchall())
+    bags = {
+        seed: full_bag(clubs)
+        for seed, clubs in db.execute(
+            "select id, json_extract(manifest, '$.settings.clubs') from seeds"
+        )
+    }
     tables = {
         row[0]
         for row in db.execute("select name from sqlite_master where type='table'")
@@ -153,6 +191,7 @@ def read(db: sqlite3.Connection, catalog: Catalog | None = None) -> SiteData:
             slots=tuple(seeds[seed]),
             strokes=tuple(strokes),
             daily=public_id in daily,
+            full_bag=bags[seed],
         )
         for public_id, (user, name, seed, received, strokes) in holes.items()
         if len(strokes) == len(seeds[seed]) == 18

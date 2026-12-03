@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from golf.ratings.estimate import fit_gamma
-from golf.ratings.model import Observation, Slot, fit
-from golf.ratings.params import ModelParams
+from golf.ratings.model import Observation, Slot, behind, fit
+from golf.ratings.params import LEARNING, ModelParams
 from golf.ratings.run import StoredModel, rebuilt, stored
 from golf.ratings.seed import rate_seed
 from golf.ratings.sitedb import terrain_key
@@ -55,12 +55,7 @@ def world(indexes: dict[str, float], rounds: int, seed: int = 0) -> list[Observa
                 spread = 1 + PARAMS.gamma * (rating - 4)
                 mean_strokes = rating + spread * index / 18
                 out.append(
-                    Observation(
-                        player,
-                        "2026-11",
-                        slot,
-                        round(mean_strokes + rng.normal(0, 0.5)),
-                    )
+                    Observation(player, slot, round(mean_strokes + rng.normal(0, 0.5)))
                 )
     return out
 
@@ -156,7 +151,7 @@ def field(
                 rating = slot.par + (0.8 if slot in HARD else 0.0)
                 spread = 1 + gamma * (rating - 4)
                 strokes = round(rating + spread * index / 18 + rng.normal(0, 0.5))
-                out.append(Observation(player, "2026-11", slot, strokes, daily))
+                out.append(Observation(player, slot, strokes, daily))
     return out
 
 
@@ -177,3 +172,94 @@ def test_gamma_on_the_daily_rounds_is_the_competitive_fields():
 def test_gamma_on_the_daily_rounds_needs_some():
     with pytest.raises(ValueError, match="no daily rounds"):
         fit_gamma(world(TRUE, rounds=2), REFERENCE, PARAMS, daily_only=True)
+
+
+def test_wind_costs_its_speed_plus_how_far_it_blows_against_play():
+    """Strokes made with a crosswind costing 0.03 per unit of speed, and 0.04 more per
+    unit straight into play (so a tailwind takes 0.04 back): both are recovered."""
+    rng = np.random.default_rng(3)
+    cross, head = 0.03, 0.04
+    out = []
+    for player, index in TRUE.items():
+        for _ in range(12):
+            for slot in REFERENCE + HARD:
+                windy = replace(
+                    slot,
+                    wind=int(rng.integers(0, 11)),
+                    direction=16 * int(rng.integers(16)),
+                )
+                rating = slot.par + (0.8 if slot in HARD else 0.0)
+                against = -np.cos(windy.direction / 256 * 2 * np.pi)
+                rating += windy.wind * (cross + head * against)
+                spread = 1 + PARAMS.gamma * (rating - 4)
+                strokes = round(rating + spread * index / 18 + rng.normal(0, 0.5))
+                out.append(Observation(player, windy, strokes))
+    model = fit(out, PARAMS, REFERENCE)
+    assert model.fixed["wind"] == pytest.approx(cross, abs=0.01)
+    assert model.fixed["headwind"] == pytest.approx(head, abs=0.01)
+    tail = replace(HARD[0], wind=8, direction=0x00)
+    into = replace(HARD[0], wind=8, direction=0x80)
+    assert model.rating(into)[0] - model.rating(tail)[0] == pytest.approx(
+        2 * 8 * model.fixed["headwind"]
+    )
+
+
+def test_a_run_kept_from_before_the_headwind_term_rates_as_it_did(model):
+    old = replace(
+        model, fixed={k: v for k, v in model.fixed.items() if k != "headwind"}
+    )
+    slot = replace(HARD[2], wind=7, direction=0x80)
+    calm = replace(slot, direction=0x00)
+    assert old.rating(slot) == old.rating(calm)
+    assert old.rating(slot)[0] == pytest.approx(
+        model.rating(slot)[0] - model.fixed["headwind"] * 7
+    )
+
+
+LEARNERS = {"a": (-6.0, 0.0), "b": (0.0, 4.0), "c": (9.0, 12.0), "d": (18.0, 2.0)}
+
+
+def learning_world(rounds: int, seed: int = 0) -> list[Observation]:
+    """Each player of LEARNERS (index now, strokes per round worse on their first round)
+    improves along the learning curve; the improvers mostly played the hard course
+    early and the reference late, so one skill for all time makes the hard course look
+    harder than it is."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for player, (index, first) in LEARNERS.items():
+        full = behind(0, rounds - 1)
+        for k in range(rounds):
+            back = behind(k, rounds - 1)
+            then = index + first * back / full
+            course = HARD if k < rounds // 2 else REFERENCE
+            for slot in course:
+                rating = slot.par + (0.8 if slot in HARD else 0.0)
+                spread = 1 + PARAMS.gamma * (rating - 4)
+                strokes = round(rating + spread * then / 18 + rng.normal(0, 0.5))
+                out.append(Observation(player, slot, strokes, behind=back))
+    return out
+
+
+def test_learning_credits_early_rounds_to_inexperience_not_to_the_holes():
+    rounds = learning_world(rounds=20)
+    learning = replace(PARAMS, tau2=PARAMS.tau2 | {LEARNING: 0.01})
+    with_curves = fit(rounds, learning, REFERENCE)
+    one_skill = fit(rounds, PARAMS, REFERENCE)
+    truth = 18 * 0.8
+    with_err = abs(rate_seed(with_curves, HARD).course_rating - 72 - truth)
+    one_err = abs(rate_seed(one_skill, HARD).course_rating - 72 - truth)
+    assert with_err < 1.0 < one_err
+    gained = {
+        p: with_curves.index_at(p, behind(0, 19)) - with_curves.index(p)
+        for p in LEARNERS
+    }
+    for player, (index, _first) in LEARNERS.items():
+        assert with_curves.index(player) == pytest.approx(index, abs=1.5)
+    assert np.mean(list(gained.values())) == pytest.approx(4.5, abs=1.5)
+    assert max(gained, key=gained.__getitem__) == "c"
+    assert with_curves.learning > 0
+
+
+def test_without_the_learning_group_a_player_has_one_skill(model):
+    assert model.learning == 0.0
+    assert model.index_at("c", 2.0) == model.index("c")

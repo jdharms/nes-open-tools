@@ -491,6 +491,20 @@ Planned with jdharms on 2026-11-19 and built the same day.
 | D106 | Who sees a match's card | Anyone who may see the day's scores (`scores_hidden`), not only its two players: it shows nothing their two round pages do not. Claude, in building, on jdharms's agreement |
 | D107 | Scores on the match card | Plain gross numbers colored against par, with no score marks: the marks widen each column past a desktop's width, and the card is read for who won each hole. The state after each hole is set small for the same reason, and every hole, Out and In column is one width, whatever it holds (jdharms). Claude, in building |
 
+### Wind by direction and players' learning (2026-12-03)
+
+A model change from the analysis of the production database of 2026-12-02 and 12-03
+with jdharms: model version 2 (ADR 0039; design.md, Rating holes and courses and Fitting).
+
+| # | Question | Decision |
+|---|----------|----------|
+| D108 | Wind | Two fixed terms: `wind` per unit of the speed anchor, and `headwind` per unit of speed times the cosine of the angle from a pure headwind (jdharms). The direction is `seed_holes.wind_direction`, carried on `Slot.direction`. Rounds on seeds before build 6, without `wind_fix`, are fitted as stored |
+| D109 | Players improving | A learning curve per player: the skill columns gain the field's learning rate, unpenalized, and the `learning` group, a rate per player around it, both valued at the spread times the score's `behind` (`golf.ratings.model.behind`), so a player's fitted skill is their skill at their latest round. It replaces the month group, and `golf-ratings estimate` reports how far live seeds' course ratings move against one skill (jdharms) |
+| D110 | Rounds with limited clubs | Read, and counted toward a player's rounds for their curve, but not fitted: `PlayedRound.full_bag` is whether the seed's club rules are `ClubRules()`, and `sitedb.observations` skips the rest. A refit needs 20 fitted rounds (jdharms) |
+| D111 | A term for daily rounds | Not adopted: with learning curves and only full-bag rounds it predicts held-out seeds no better (jdharms). Test again as practice rounds alongside the dailies accrue |
+| D112 | Gamma at the 2026-12-03 estimate | 0.297 on the daily rounds, the file keeps 0.26 until the next re-estimate (jdharms) |
+| D113 | The cut-over | Forward only: seeds are rated by the new model from the first refit after the deploy, and stored seeds keep their ratings (ADR 0034). Course ratings of new seeds come out about 1 to 2 strokes higher than the old model gave, a change of level from the reference holes' easier estimate, so indexes settle about that much lower over the next 10 or so dailies (jdharms) |
+
 ### Checked
 
 - **A 3-character magic word on screen.** The menu pads each word to a 6-character slot

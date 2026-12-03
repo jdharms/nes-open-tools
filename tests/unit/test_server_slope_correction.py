@@ -247,7 +247,7 @@ def test_a_run_fitted_at_another_gamma_rates_new_seeds_at_the_parameters(db, see
             for row in conn.execute(
                 """
                 SELECT hole_id, transforms, data_hash, pin_index, par, distance,
-                       wind_speed
+                       wind_speed, wind_direction
                 FROM seed_holes WHERE seed_id = ? ORDER BY position
                 """,
                 (seeds[4],),

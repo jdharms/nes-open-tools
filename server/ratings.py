@@ -6,9 +6,9 @@ This is the only code that writes `ratings_runs`, `ratings_effects`, `seed_ratin
 `seed_hole_ratings`. The model is `golf/ratings/`.
 
 - **A run** is the hole model fitted for one rollover day, from every recorded round a
-  player played on their own entry (slot 0), on any seed. It keeps the model's parts, so
-  a new seed is rated exactly as the fit would rate it. Below `MIN_ROUNDS` no run is
-  written.
+  player played on their own entry (slot 0), on any seed with a full bag
+  (`golf.ratings.sitedb`). It keeps the model's parts, so a new seed is rated exactly as
+  the fit would rate it. Below `MIN_ROUNDS` such rounds no run is written.
 - **A seed is rated once**, under the latest run: when it is stored (`Ratings.rate_on`,
   in `insert_issued_seed`'s transaction), or, when no run existed then, by the next
   refit, which rates every seed that is not. The first refit after the launch's deploy
@@ -40,7 +40,8 @@ log = logging.getLogger(__name__)
 MIN_ROUNDS = 20
 
 _SEED_SLOTS_SQL = """
-SELECT hole_id, transforms, data_hash, pin_index, par, distance, wind_speed
+SELECT hole_id, transforms, data_hash, pin_index, par, distance, wind_speed,
+       wind_direction
 FROM seed_holes WHERE seed_id = ? ORDER BY position
 """
 
@@ -164,10 +165,11 @@ def refit(
         return None
     with db.transaction() as conn:
         data = sitedb.read(conn, ratings.catalog)
-    if len(data.rounds) < min_rounds:
+    fitted = sum(r.full_bag for r in data.rounds)
+    if fitted < min_rounds:
         log.info(
-            "%d rounds, fewer than %d: no ratings run for %s",
-            len(data.rounds),
+            "%d rounds on a full bag, fewer than %d: no ratings run for %s",
+            fitted,
             min_rounds,
             day,
         )
@@ -192,7 +194,7 @@ def refit(
                 json.dumps(params.to_json(), sort_keys=True),
                 json.dumps(kept.header(), sort_keys=True),
                 max(r.received_at for r in data.rounds),
-                len(data.rounds),
+                fitted,
             ),
         )
         run_id = cursor.lastrowid
@@ -207,7 +209,7 @@ def refit(
         "ratings run %d for %s: %d rounds, %d hole scores, %d seeds rated",
         run_id,
         day,
-        len(data.rounds),
+        fitted,
         model.n_scores,
         rated,
     )

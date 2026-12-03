@@ -249,7 +249,7 @@ The decisions in this section are recorded as ADR 0034 (proposed).
 courses to hard full ones.
 
 **Proposal.** The hole model of `tools/spikes/player_skill.md` already rates holes: par,
-distance and wind give a baseline, and every round played on a layout, a terrain variant
+distance and the wind's speed and direction give a baseline, and every round played on a layout, a terrain variant
 or a pin, in any seed, refines it. A generated course is rated the moment it exists,
 because nearly all of its holes have been played elsewhere. A hole nobody has played
 falls back on its baseline.
@@ -276,6 +276,27 @@ term. Fitted as a term, it comes out at -0.18 +/- 0.05, but that error treats ev
 as independent: the rounds with mirrored holes were simply better rounds, played after
 mirroring arrived a month into the site, and the fit's one skill per player cannot see
 a player's form. `golf-ratings estimate` reports the paired test each time.
+
+**Wind** (jdharms, 2026-12-03; ADR 0039). A hole's wind costs `wind` strokes a hole per
+unit of its speed anchor whatever its direction, plus `headwind` per unit of speed times
+the cosine of its angle from a pure headwind: a headwind costs both, a crosswind `wind`
+alone, and a tailwind takes `headwind` back. Every hole plays up the screen, so the
+direction anchor, `$00` a tailwind and `$80` a headwind (docs/wind.md), is its angle to
+play. On the 2026-12-03 database `wind` is +0.025 and `headwind` +0.031, so at speed 7 a
+headwind costs about 0.39 strokes, a crosswind 0.18, and a tailwind takes 0.04 off,
+where one term for every direction gave 0.16 whatever its direction. Held out by seed,
+hole scores are predicted clearly better; round totals barely, since directions mostly
+cancel over a round, but a seed whose wind blows mostly one way moves by a stroke or
+more.
+
+- Separate head, tail and crosswind terms fit no better than the cosine and take a third
+  number.
+- The mean speed played, which differs from the anchor above 7 (docs/wind.md), fits no
+  differently from the anchor.
+- Seeds before unfinished build 6 lack `wind_fix`, so eight of the sixteen directions
+  blew elsewhere than their anchor, and at another strength. Mapping those rounds to the
+  bearing played changed no coefficient and no prediction measurably, and dropping them
+  lost information on their holes, so they are fitted as stored.
 
 The model gains one term. The gap between two players is wider on harder holes: a hole
 one expected stroke harder separates players by about 26% more (gamma, 0.26, fitted on
@@ -353,21 +374,57 @@ averaged, with no wind.
   0.258 on the daily rounds and 0.378 on every round; the parameters file holds 0.26.
   At 0.26 a par 3 course's slope matches how far its field actually separated, as full
   courses' do; at 0.443 the 2026-11-27 par 3 Friday rated at 0.64 and played as 0.86.
+  On the 2026-12-03 database, with players' learning curves, it is 0.297 on the daily
+  rounds and 0.356 on every round; the file keeps 0.26 (jdharms, 2026-12-03), well
+  inside the estimate's uncertainty, so new seeds' slopes stay on the footing of every
+  stored seed's until the next re-estimate.
 - **It reports how certain gamma is**, by refitting on players resampled with
   replacement; on the 2026-12-02 database, across 40 resampled rosters on every round,
   90% fall between 0.29 and 0.59: it is the soft number.
-- **Players improving.** The fit gives each player one skill for all time, so an
-  improving player's early rounds make the holes they played look harder. Before choosing
-  a model, the single skill is compared with a skill per player per month, or one that
-  drifts, by how much the course ratings of real seeds move: a few tenths of a stroke
-  keeps the single skill, a stroke or more adopts the other. On the 2026-11-17 database
-  a month's skill varied 0.13 strokes a hole about the player's and moved live seeds'
-  course ratings 0.19 on average and 0.80 at most, so the single skill stayed. On the
-  2026-12-02 database it varies 0.23 and moves them 0.53 on average and 1.54 at most,
-  between the two thresholds; the choice is open. Decaying
-  old rounds, as college basketball ratings do, is turned down for hole ratings: a hole
-  does not change, so an old round says as much about it as a new one. Recency belongs
-  in the index.
+- **Players improving** (jdharms, 2026-12-03; ADR 0039). Each player's skill follows a
+  learning curve: worse on their earlier rounds by their learning rate times how far
+  behind their latest round each was, `log(1 + rounds before their latest) - log(1 +
+  rounds before this one)`, steepest over a player's first rounds. The field has a rate,
+  and each player's is a random effect around it, so a newcomer learns at the field's
+  rate until their own rounds say otherwise, and a player's skill in the fit is their
+  skill now. One skill for all time charged an improving player's early rounds to the
+  holes they played: players played the NES Open holes earlier in their careers than the
+  rest (1.15 against 0.84 on that scale), so the reference holes looked harder than they
+  are, and every other hole about a stroke a round easier. On the 2026-12-03 database the
+  field's rate is +0.185 strokes a hole per unit and players' vary about it by 0.155;
+  held out by seed, hole scores are predicted far better than with one skill (about 5
+  standard errors). At the field's rate, a player 40 rounds in is about 6 strokes a round
+  better than on their 6th round, and 12 better than on their first. Considered:
+  - A skill per player per calendar month (tested 2026-11-17 and 12-02): the months cut
+    across when players' play changed, and a month's few rounds say little.
+  - A skill that drifts round by round: so flexible that each player's path rests on
+    their own noisy rounds alone, and held-out prediction gained a quarter of what the
+    curves gain.
+  - A curve shared by every player, and levels by calendar week: the site's players
+    joined at different points of the game, from proficient players of the original to
+    first-timers, so improvement is not one curve or one calendar. Experience and the
+    calendar could not be told apart, and both fit no better than a curve per player.
+
+  Decaying old rounds, as college basketball ratings do, is turned down for hole
+  ratings: a hole does not change, so an old round says as much about it as a new one.
+  Recency belongs in the index.
+- **Only rounds with a full bag are fitted** (jdharms, 2026-12-03; ADR 0039). The model
+  knows nothing of clubs, so a round on a seed whose club rules ban clubs, cap the bag
+  below 14 or require one, from Ten-Club Thursday's 10 clubs to a practice seed's two,
+  would teach it its holes are harder than they are. About one round in eleven, they
+  still count toward how many rounds a player has played. Without them the model
+  predicts the other rounds better on held-out seeds. Whether a seed's rating should
+  account for its club rules is a question apart (The week).
+- **No term for daily rounds** (jdharms, 2026-12-03; ADR 0039). Daily rounds score
+  better than the model expects and practice rounds worse, by about 4.5 strokes a round
+  under one skill for all time. Most of it was players improving: 285 of the 337
+  practice rounds were played before the first daily, and dailies are recent. Of the
+  rest, much was club-restricted practice. With learning curves and only full-bag
+  rounds, a daily term predicts held-out seeds no better, and within each player the
+  dailies and the practice rounds played since they began differ by -0.7 +/- 1.1 strokes
+  a round. Players may well try harder on the daily, but the data cannot yet tell it
+  from luck; with more practice rounds played alongside the dailies it can be tested
+  again.
 - **Slope follows from course rating.** With one gamma for every hole, a seed's slope is
   `1 + gamma * (course rating - 72) / 18`, so two seeds of the same rating always have
   the same slope. Real golf measures slope apart from course rating, by rating a course

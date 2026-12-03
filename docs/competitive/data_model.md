@@ -35,18 +35,20 @@ as every other page does.
 ## Ratings runs
 
 The daily refit (task 11), at the rollover in the app's loop, writes a new run and never
-edits an earlier one. It fits every recorded slot-0 round on any seed, flagged rounds
-and withdrawn seeds' included, and writes no run below 20 rounds.
+edits an earlier one. It fits every recorded slot-0 round on any seed with a full bag,
+flagged rounds and withdrawn seeds' included; a round on a seed whose club rules limit
+the bag is not fitted, but still counts toward how many rounds its player has played, for
+their learning curve (design.md, Fitting). It writes no run below 20 fitted rounds.
 
 | Table | Holds |
 |-------|-------|
-| `ratings_runs` | id, the rollover day it was fitted for (unique, so a restart does not fit again), created_at, the model version, the parameters file's hash and a JSON copy of its values, the fitted model's own numbers as JSON (the fixed coefficients for intercept, par, distance, wind and mirrored, the distance centers, the reference holes' mean par, the field's skill, the luck, the iterations and the hole scores used), the latest `received_at` the fit saw, the number of rounds it used |
+| `ratings_runs` | id, the rollover day it was fitted for (unique, so a restart does not fit again), created_at, the model version, the parameters file's hash and a JSON copy of its values, the fitted model's own numbers as JSON (the fixed coefficients for intercept, par, distance, wind, headwind and mirrored, the distance centers, the reference holes' mean par, the field's skill, the luck, the iterations and the hole scores used). Model version 2 added the headwind term and the players' learning curves; a version 1 run, which has no headwind coefficient, rates as if it were 0, as it was fitted, the latest `received_at` the fit saw, the number of rounds it fitted |
 | `ratings_effects` | run, group (layout, terrain or pin), level, value: every random effect the run fitted. Only levels the run saw rounds for |
 | `seed_ratings` | seed (primary key), the run that rated it, rated_at, par, course rating, slope. Written once and never rewritten (implementation D47), but for the slope correction (The slope correction) |
 | `seed_hole_ratings` | seed, position: rating, spread factor, stroke index |
 
 A run keeps the model's parts rather than each hole's finished rating, because a hole's
-rating depends on its slot: the wind is drawn per slot, and a level the run has not seen
+rating depends on its slot: the wind's speed and direction are drawn per slot, and a level the run has not seen
 falls back on its parent, an unseen terrain on its layout and an unseen pin on its
 terrain, as in the fit (implementation D68). A run is rebuilt into the fitted model and
 rates a seed as `golf-ratings` and the backtest do.

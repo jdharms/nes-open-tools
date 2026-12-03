@@ -20,8 +20,10 @@ DEFAULT_PATH = Path(__file__).resolve().parent / "data" / "parameters.json"
 
 #: the random-effect groups every fit has, in column order
 BASE_GROUPS = ("skill", "layout", "terrain", "pin")
-#: an optional group: a player's skill in one calendar month, pulled toward their skill
-MONTH = "month"
+#: an optional group: each player's learning rate around the field's, how much worse
+#: their skill was on their earlier rounds (`golf.ratings.model`). A parameters file
+#: without it fits one skill per player for all time
+LEARNING = "learning"
 
 
 @dataclass(frozen=True)
@@ -37,7 +39,7 @@ class ModelParams:
 
     @property
     def groups(self) -> tuple[str, ...]:
-        return BASE_GROUPS + ((MONTH,) if MONTH in self.tau2 else ())
+        return BASE_GROUPS + ((LEARNING,) if LEARNING in self.tau2 else ())
 
     def penalty(self, group: str) -> float:
         """The ridge penalty on a group's levels: sigma^2 / tau^2."""

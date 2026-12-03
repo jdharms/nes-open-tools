@@ -15,8 +15,7 @@ where C is the inverse of the penalized normal matrix under the reference constr
 shrinkage hid.
 
 Also here: how certain gamma is, by refitting it on players resampled with replacement;
-whether the mirrored term can be told from zero; and how far course ratings move when
-each player has a skill per month.
+and whether the mirrored term can be told from zero.
 """
 
 import math
@@ -26,12 +25,19 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from .model import Model, Observation, Slot, System, fit, iterate, model_from
-from .params import BASE_GROUPS, MONTH, ModelParams
+from .params import BASE_GROUPS, LEARNING, ModelParams
 
-#: where EM starts: the spikes' estimates
+#: where EM starts: the spikes' estimates, and a guess at how far players' learning
+#: rates vary
 START = ModelParams(
     sigma2=1.12,
-    tau2={"skill": 0.81, "layout": 0.09, "terrain": 0.07, "pin": 0.01},
+    tau2={
+        "skill": 0.81,
+        "layout": 0.09,
+        "terrain": 0.07,
+        "pin": 0.01,
+        LEARNING: 0.0025,
+    },
     gamma=0.4,
 )
 
@@ -120,7 +126,7 @@ def em(
     observations: Sequence[Observation],
     reference: Sequence[Slot],
     start: ModelParams = START,
-    month: bool = False,
+    learning: bool = True,
     max_iter: int = 2000,
     tol: float = 1e-6,
     progress: Callable[[int, ModelParams], None] | None = None,
@@ -128,11 +134,11 @@ def em(
     """Every parameter together, to convergence: an EM step moving every log variance
     and gamma by less than `tol`. Accelerated by SQUAREM (Varadhan and Roland, 2008),
     which extrapolates along two EM steps and falls back on plain EM if the jump
-    fails."""
+    fails. Without `learning`, each player has one skill for all time."""
     tau2 = dict(start.tau2)
-    tau2.pop(MONTH, None)
-    if month:
-        tau2[MONTH] = start.tau2.get(MONTH, tau2["skill"] / 4)
+    tau2.pop(LEARNING, None)
+    if learning:
+        tau2[LEARNING] = start.tau2.get(LEARNING, START.tau2[LEARNING])
     params = replace(start, tau2=tau2)
     groups = params.groups
     system = System(observations, params, reference)
@@ -205,8 +211,8 @@ def mirrored_paired(
     """Whether a mirror-only hole plays differently from its twin, compared within
     rounds: in each round with both kinds of hole on twinned terrain, the mirrored
     holes' mean residual less the unmirrored holes', against a fit without the mirrored
-    term. Pairing within a round cancels the player's form that day and when they
-    played, which the fit's one skill per player cannot."""
+    term, each judged at the player's skill when they played the round. Pairing within
+    a round cancels the player's form that day, which the fit cannot see."""
     flat = [o for r in rounds for o in r]
     model = fit(flat, replace(params, mirror_term=False), reference)
     twinned = {o.slot.terrain for o in flat if o.slot.mirrored}
@@ -215,7 +221,7 @@ def mirrored_paired(
         sides: tuple[list[float], list[float]] = ([], [])
         for o in r:
             if o.slot.terrain in twinned:
-                index = model.index(o.player)
+                index = model.index_at(o.player, o.behind)
                 sides[o.slot.mirrored].append(o.strokes - model.expected(o.slot, index))
         if sides[0] and sides[1]:
             diffs.append(float(np.mean(sides[1]) - np.mean(sides[0])))

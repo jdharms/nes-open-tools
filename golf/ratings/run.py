@@ -15,7 +15,7 @@ from .model import HOLE_GROUPS, Model
 from .params import ModelParams
 
 #: bumped when the model's equations change, so a run says which ones it was fitted by
-MODEL_VERSION = 1
+MODEL_VERSION = 2
 
 
 @dataclass(frozen=True)

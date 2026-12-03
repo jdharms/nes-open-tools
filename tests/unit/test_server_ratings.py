@@ -12,7 +12,7 @@ from golf.qr.payload import HoleRecord
 from golf.randomizer.catalog import Catalog
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.generate import generate
-from golf.randomizer.manifest import Settings
+from golf.randomizer.manifest import ClubRules, Settings
 from golf.ratings.params import Parameters
 from golf.ratings.rules import DailyRules
 from server.db import Database
@@ -209,3 +209,21 @@ def make_daily(
             "INSERT INTO daily_seeds (day, attempt, seed_id) VALUES (?, 1, ?)",
             (day, seed),
         )
+
+
+def test_rounds_on_a_seed_with_limited_clubs_are_not_fitted(db, ratings, manifests):
+    """The model knows nothing of clubs (ADR 0039): a ten-club seed's rounds give the
+    fit nothing, but the seed is rated like any other."""
+    catalog, curation = Catalog.load(), CurationSnapshot.load()
+    ten = generate(
+        catalog,
+        curation,
+        Settings(prng_seed="ratings-ten", clubs=ClubRules(max=10)),
+    )
+    seeds = [store_seed(db, m) for m in [*manifests[:2], ten]]
+    play_all(db, seeds)
+    assert refit(db, ratings, DAY, NOW, min_rounds=7) is None
+    assert refit(db, ratings, DAY, NOW, min_rounds=6) is not None
+    with db.transaction() as conn:
+        assert conn.execute("SELECT n_rounds FROM ratings_runs").fetchone()[0] == 6
+    assert count(db, "seed_ratings") == 3
