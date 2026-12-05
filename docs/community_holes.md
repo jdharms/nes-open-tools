@@ -211,7 +211,9 @@ as a checkbox among the sources, with a switch to ask for at least 2 new holes a
 
 The rangefinder lists each community course under its own group, and each author's loose
 holes, by display name, under another, untransformed and without a stroke index
-(`server/rangefinder.py`). Their images are rendered the first time the rangefinder asks
+(`server/rangefinder.py`). A loose hole's permalink names it by slug
+(`?course=community-author-c0004&hole=the_otter`), since an author's holes are numbered in
+name order and a new one renumbers the rest; a number still finds a hole. Their images are rendered the first time the rangefinder asks
 for them, so publishing needs no rehydrate.
 
 ## Pools

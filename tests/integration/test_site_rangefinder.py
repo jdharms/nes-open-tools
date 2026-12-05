@@ -256,3 +256,42 @@ def test_a_yardage_book_shows_one_course_at_the_seeds_pins_with_tee_wind(tmp_pat
             browser.close()
 
     assert not errors
+
+
+def test_a_community_author_s_holes_are_linked_by_slug(tmp_path):
+    from playwright.sync_api import sync_playwright
+
+    # no vanilla renders here, so the metadata holds only the community holes, which the
+    # site renders on demand; c0004's three published par 3s are permanent
+    config = Config(database=":memory:", rangefinder_dir=tmp_path)
+    app = create_app(config, strings=_unwritten())
+    course = "community-author-c0004"
+    errors: list[str] = []
+    with LiveServer(app) as base, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.set_default_timeout(TIMEOUT_MS)
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"{base}/rangefinder?course={course}&hole=the_otter")
+            page.wait_for_selector('.rangefinder[data-state="ready"]')
+            otter = page.locator("#hole-select").input_value()
+            assert parse_qs(urlsplit(page.url).query)["hole"] == ["the_otter"]
+
+            # the select still goes by number; the link names the slug
+            values = page.locator("#hole-select option").evaluate_all(
+                "options => options.map((option) => option.value)"
+            )
+            page.select_option("#hole-select", next(v for v in values if v != otter))
+            hole = parse_qs(urlsplit(page.url).query)["hole"]
+            assert hole in (["big_water"], ["the_fox"])
+
+            # a number from before slugs still finds its hole, and is rewritten
+            page.goto(f"{base}/rangefinder?course={course}&hole={otter}")
+            page.wait_for_selector('.rangefinder[data-state="ready"]')
+            assert page.locator("#hole-select").input_value() == otter
+            assert parse_qs(urlsplit(page.url).query)["hole"] == ["the_otter"]
+        finally:
+            browser.close()
+
+    assert not errors

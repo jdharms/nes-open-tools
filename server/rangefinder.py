@@ -6,8 +6,10 @@ The vanilla courses come from the metadata file beside their renders
 community holes come from the catalog: each lineage's newest live version, untransformed,
 rendered the first time the rangefinder asks for it (`golf/rendering/hole_renders.py`),
 as a yardage book's holes are. A community course is one entry, its holes by number; the
-loose holes are one entry per credited author, each hole by its curation display name.
-Neither shows a stroke index. See docs/community_holes.md.
+loose holes are one entry per credited author, each hole by its curation display name
+and carrying its lineage's slug, which the rangefinder's permalink uses in place of the
+hole's number, since adding a hole renumbers its author's others. Neither shows a stroke
+index. See docs/community_holes.md.
 """
 
 import json
@@ -59,6 +61,8 @@ def _hole(
     data_url: str,
     name: str | None = None,
 ) -> dict[str, Any]:
+    """A hole's metadata; a loose hole, given its `name`, also carries its slug."""
+
     def url(path: str) -> str:
         return f"{data_url}/{path}?{VERSION_PARAM}={RENDER_VERSION}"
 
@@ -78,6 +82,7 @@ def _hole(
     }
     if name is not None:
         hole["name"] = name
+        hole["slug"] = entry.id.lineage.split("/")[1]
     return hole
 
 

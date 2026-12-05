@@ -95,7 +95,7 @@ def test_courses_then_authors_each_in_their_own_group(catalog):
         "community_courses",
     )
     assert [h["number"] for h in course["holes"]] == list(range(1, 19))
-    assert "name" not in course["holes"][0]
+    assert "name" not in course["holes"][0] and "slug" not in course["holes"][0]
     author = courses["community-author-zed"]
     assert (author["name"], author["group_kind"]) == ("Zed", "community")
 
@@ -104,6 +104,7 @@ def test_loose_holes_go_by_name_and_withdrawn_ones_are_gone(catalog):
     courses = community_courses(catalog, CURATION, AUTHORS, StubRenders(), "/data")
     zed = courses["community-author-zed"]["holes"]
     assert [(h["number"], h["name"]) for h in zed] == [(1, "alpine"), (2, "The Beach")]
+    assert [h["slug"] for h in zed] == ["alpine", "beach"]
     pinesfan = courses["community-author-pinesfan"]["holes"]
     assert [h["name"] for h in pinesfan] == ["Island Green"]
 

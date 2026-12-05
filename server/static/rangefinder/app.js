@@ -60,20 +60,26 @@ function locationFromUrl(metadata) {
     ? requestedCourse
     : Object.keys(metadata.courses)[0];
   const course = metadata.courses[courseId];
-  const requestedHole = Number(params.get("hole"));
-  const holeNumber = course.holes.some((hole) => hole.number === requestedHole)
-    ? requestedHole
-    : course.holes[0].number;
-  return { courseId, holeNumber };
+  // A community author's loose holes go by slug, since their numbers shift as holes are
+  // added; a number still finds any hole, as links made before slugs did.
+  const requested = params.get("hole");
+  const hole =
+    course.holes.find((candidate) => candidate.slug === requested) ??
+    course.holes.find((candidate) => String(candidate.number) === requested) ??
+    course.holes[0];
+  return { courseId, holeNumber: hole.number };
 }
 
 // A yardage book is one course, which its path already names.
 const isBook = root.dataset.kind === "book";
 
-function updatePermalink(courseId, holeNumber) {
+function updatePermalink(metadata, courseId, holeNumber) {
+  const hole = metadata.courses[courseId].holes.find(
+    (candidate) => candidate.number === holeNumber,
+  );
   const url = new URL(window.location.href);
   if (!isBook) url.searchParams.set("course", courseId);
-  url.searchParams.set("hole", String(holeNumber));
+  url.searchParams.set("hole", hole?.slug ?? String(holeNumber));
   window.history.replaceState(window.history.state, "", url);
   document.getElementById("permalink-status").textContent = "";
 }
@@ -90,7 +96,13 @@ async function initialize() {
       document.getElementById("overlay-canvas"),
       text.segment,
     );
-    const ui = new UIController(metadata, state, renderer, text, updatePermalink);
+    const ui = new UIController(
+      metadata,
+      state,
+      renderer,
+      text,
+      (courseId, holeNumber) => updatePermalink(metadata, courseId, holeNumber),
+    );
     const greenModal = new GreenModal(text.flag);
     const container = document.querySelector(".rangefinder-image-container");
 
