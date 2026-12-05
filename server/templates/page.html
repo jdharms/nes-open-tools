@@ -28,6 +28,14 @@
     <article class="content-page">
       <h1>{{ content_page.title }}</h1>
       {{ content_page.body_html }}
+      {% if content_page.version %}
+        {# The hash of the Markdown body, recorded in versions.toml (ADR 0043). #}
+        <footer class="page-version"
+                data-version="{{ content_page.version }}"
+                data-hash="{{ content_page.content_hash }}">
+          <small>{{ t("page.version", version=content_page.version, hash=content_page.content_hash) }}</small>
+        </footer>
+      {% endif %}
     </article>
   {% endif %}
 {% endblock %}

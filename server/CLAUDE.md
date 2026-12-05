@@ -323,13 +323,19 @@ in this package.
 - Document-like pages live as Markdown directly under `server/content/pages/`. Their file
   name is the `/pages/<slug>` path and must contain only lowercase letters, digits and
   hyphens. TOML frontmatter between `+++` lines holds a required `title`, and optional
-  `nav_title`, `order`, `enabled` and `listed` fields. Both flags default true. An enabled,
+  `nav_title`, `order`, `enabled`, `listed` and `version` fields. Both flags default true. An enabled,
   unlisted page remains available by its URL for review but is not access-controlled;
   disabled pages answer 404. `server/pages.py` validates and renders the catalog once at
   app creation, with raw HTML disabled. `golf-site-new-page <title>` creates a valid stub
   with the frontmatter defaults written explicitly; `--slug` overrides its derived file
   name, and it refuses to overwrite a page. `golf-site --reload` watches the Markdown
   files.
+- A page with `version = "1.0"` in its frontmatter is versioned (ADR 0043): `page.html`
+  shows its version and the SHA-256 of its Markdown body (everything after the closing
+  `+++` line) in a footer, and `server/content/pages/versions.toml` must record that hash
+  under that version, or the app will not start. Changing a versioned page's text means a
+  new version, recorded with `golf-site-page-version record <page>`; a recorded hash is
+  never edited. Collections cannot be versioned.
 - A directory directly under `server/content/pages/` is instead a collection page, one
   card per entry (ADR 0006, ADR 0031). Its name follows the same slug rule. Its `_index.md` holds
   the page frontmatter and an optional intro shown above the cards; every other `.md` file

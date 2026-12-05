@@ -3,8 +3,14 @@
 A page is either one Markdown file directly under the pages directory, or a collection:
 a directory there holding an `_index.md` with the page's frontmatter and an optional
 intro, and one Markdown file per entry, each shown as a card, newest date first.
+
+A page whose frontmatter gives a `version` is versioned: the site shows the version and
+the SHA-256 of the page's Markdown body under it, and `versions.toml` in the pages
+directory must record that hash under that version, so the text cannot change without a
+new version (ADR 0043). `golf-site-page-version` prints and records the hashes.
 """
 
+import hashlib
 import re
 import tomllib
 from dataclasses import dataclass, replace
@@ -17,13 +23,16 @@ from markupsafe import Markup
 HERE = Path(__file__).resolve().parent
 PAGES_DIR = HERE / "content" / "pages"
 FRONTMATTER_DELIMITER = "+++"
-FIELDS = frozenset({"title", "nav_title", "order", "enabled", "listed"})
+FIELDS = frozenset({"title", "nav_title", "order", "enabled", "listed", "version"})
 ENTRY_FIELDS = frozenset({"title", "date", "summary", "enabled"})
 INDEX_NAME = "_index.md"
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 DEFAULT_ORDER = 100
 DEFAULT_ENABLED = True
 DEFAULT_LISTED = True
+#: the versions of every versioned page and the hash of each, beside the pages
+VERSIONS_NAME = "versions.toml"
+VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)*")
 
 
 class PageError(ValueError):
@@ -55,6 +64,9 @@ class ContentPage:
     collection: bool = False
     #: a collection's enabled entries, newest first
     entries: tuple[PageEntry, ...] = ()
+    #: a versioned page's version, from its frontmatter, and the hash of its body
+    version: str | None = None
+    content_hash: str | None = None
 
     @property
     def newest(self) -> PageEntry | None:
@@ -70,9 +82,11 @@ class PageCatalog:
 
     @classmethod
     def load(cls, directory: Path = PAGES_DIR) -> "PageCatalog":
-        """Load and validate every page and collection directly under ``directory``."""
+        """Load and validate every page and collection directly under ``directory``, and
+        check every versioned page's hash against the directory's ``versions.toml``."""
         if not directory.is_dir():
             raise PageError(f"page directory does not exist: {directory}")
+        recorded = load_versions(directory / VERSIONS_NAME)
 
         pages: list[ContentPage] = []
         for path in sorted(directory.iterdir()):
@@ -87,6 +101,20 @@ class PageCatalog:
             raise PageError(
                 f"both a page file and a collection directory are named {duplicates}"
             )
+        for page in pages:
+            if page.version is None:
+                continue
+            known = recorded.get(page.slug, {}).get(page.version)
+            if known is None:
+                raise PageError(
+                    f"{page.slug}: version {page.version} is not recorded in "
+                    f"{VERSIONS_NAME}; golf-site-page-version record {page.slug}"
+                )
+            if known != page.content_hash:
+                raise PageError(
+                    f"{page.slug}: the text has changed since version {page.version} "
+                    f"was recorded; give it a new version"
+                )
         return cls(tuple(pages))
 
     def get(self, slug: str) -> ContentPage | None:
@@ -107,6 +135,63 @@ class PageCatalog:
                 key=lambda page: (page.order, page.nav_title.casefold(), page.slug),
             )
         )
+
+
+def content_hash(body: str) -> str:
+    """The SHA-256, as hex, of a page's Markdown body: everything after the line that
+    closes its frontmatter, as UTF-8 with LF line endings."""
+    return hashlib.sha256(body.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
+
+def page_version(path: Path) -> tuple[str | None, str]:
+    """A page file's frontmatter version, None if it is not versioned, and the hash of
+    its body."""
+    metadata, body = _read(path.name, path, FIELDS)
+    version = metadata.get("version")
+    if version is not None and not (
+        isinstance(version, str) and VERSION.fullmatch(version)
+    ):
+        raise PageError(f'{path.name}: version must be a string such as "1.0"')
+    return version, content_hash(body)
+
+
+def load_versions(path: Path) -> dict[str, dict[str, str]]:
+    """``versions.toml``: each versioned page's slug, then each version's hash. A missing
+    file records nothing."""
+    if not path.is_file():
+        return {}
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as problem:
+        raise PageError(f"{path.name}: invalid TOML: {problem}") from None
+    for slug, versions in data.items():
+        if not isinstance(versions, dict):
+            raise PageError(f"{path.name}: {slug} must be a table of version = hash")
+        hashes = list(versions.values())
+        for version, digest in versions.items():
+            if not VERSION.fullmatch(version):
+                raise PageError(f"{path.name}: {slug} version {version!r} is malformed")
+            if not (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)):
+                raise PageError(f"{path.name}: {slug} {version} needs a SHA-256 hash")
+            if hashes.count(digest) > 1:
+                raise PageError(f"{path.name}: {slug} records one text as two versions")
+    return data
+
+
+def save_versions(path: Path, versions: dict[str, dict[str, str]]) -> None:
+    """Write ``versions.toml``, pages by slug and each page's versions in the order they
+    were recorded."""
+    blocks = [
+        f"[{slug}]\n"
+        + "".join(f'"{version}" = "{digest}"\n' for version, digest in table.items())
+        for slug, table in sorted(versions.items())
+    ]
+    header = (
+        "# The SHA-256 of each version of each versioned page's Markdown body, which the\n"
+        "# site refuses to start without (server/pages.py, ADR 0043). Append only: a\n"
+        "# recorded hash is never changed. golf-site-page-version record writes it.\n\n"
+    )
+    path.write_text(header + "\n".join(blocks), encoding="utf-8")
 
 
 def _render(body: str) -> Markup:
@@ -186,6 +271,12 @@ def _load_page(root: Path, path: Path, slug: str | None = None) -> ContentPage:
     listed = _bool_field(name, metadata, "listed", DEFAULT_LISTED)
     if listed and not enabled:
         raise PageError(f"{name}: a disabled page cannot be listed")
+    version = metadata.get("version")
+    if version is not None:
+        if path.name == INDEX_NAME:
+            raise PageError(f"{name}: a collection cannot be versioned")
+        if not (isinstance(version, str) and VERSION.fullmatch(version)):
+            raise PageError(f'{name}: version must be a string such as "1.0"')
 
     return ContentPage(
         slug=slug,
@@ -195,6 +286,8 @@ def _load_page(root: Path, path: Path, slug: str | None = None) -> ContentPage:
         enabled=enabled,
         listed=listed,
         body_html=_render(body),
+        version=version,
+        content_hash=content_hash(body) if version is not None else None,
     )
 
 

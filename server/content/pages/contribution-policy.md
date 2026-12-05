@@ -4,6 +4,7 @@ nav_title = "Contribution Policy"
 order = 190
 enabled = true
 listed = true
+version = "1.0"
 +++
 
 ## Introduction

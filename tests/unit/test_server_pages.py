@@ -1,12 +1,24 @@
 """Loading, validating, and rendering the site's checked-in Markdown pages."""
 
+import hashlib
+import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
 import pytest
 from markupsafe import Markup
 
-from server.pages import PageCatalog, PageError
+from server.pages import (
+    VERSIONS_NAME,
+    PageCatalog,
+    PageError,
+    load_versions,
+    page_version,
+    save_versions,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def write_page(
@@ -340,3 +352,132 @@ def test_missing_directory_is_rejected(tmp_path):
     missing = tmp_path / "missing"
     with pytest.raises(PageError, match="directory does not exist"):
         PageCatalog.load(missing)
+
+
+# -- Versioned pages (ADR 0040) -------------------------------------------------------
+
+
+def record(directory: Path, slug: str, versions: dict[str, str]) -> None:
+    save_versions(directory / VERSIONS_NAME, {slug: versions})
+
+
+def test_a_versioned_page_carries_its_version_and_the_hash_of_its_body(tmp_path):
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.0"', "Terms.")
+    digest = hashlib.sha256(b"\nTerms.\n").hexdigest()
+    record(tmp_path, "policy", {"1.0": digest})
+    page = PageCatalog.load(tmp_path).pages[0]
+    assert (page.version, page.content_hash) == ("1.0", digest)
+
+
+def test_the_hash_ignores_frontmatter_and_line_endings(tmp_path):
+    path = tmp_path / "policy.md"
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.0"', "Terms.")
+    first = page_version(path)
+    path.write_bytes(
+        b'+++\r\ntitle = "New"\r\norder = 5\r\nversion = "1.0"\r\n+++\r\n\r\nTerms.\r\n'
+    )
+    assert page_version(path) == first
+
+
+def test_an_unversioned_page_has_no_hash(tmp_path):
+    write_page(tmp_path, "page.md", 'title = "Page"')
+    page = PageCatalog.load(tmp_path).pages[0]
+    assert (page.version, page.content_hash) == (None, None)
+
+
+def test_a_versioned_page_must_be_recorded(tmp_path):
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.0"')
+    with pytest.raises(PageError, match="version 1.0 is not recorded"):
+        PageCatalog.load(tmp_path)
+
+
+def test_text_changed_without_a_new_version_is_refused(tmp_path):
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.0"', "Terms.")
+    record(tmp_path, "policy", {"1.0": page_version(tmp_path / "policy.md")[1]})
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.0"', "Other.")
+    with pytest.raises(PageError, match="has changed since version 1.0"):
+        PageCatalog.load(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "frontmatter, problem",
+    [
+        ('title = "P"\nversion = 1.0', "version must be a string"),
+        ('title = "P"\nversion = "v1"', "version must be a string"),
+    ],
+)
+def test_a_malformed_version_is_refused(tmp_path, frontmatter, problem):
+    write_page(tmp_path, "policy.md", frontmatter)
+    with pytest.raises(PageError, match=problem):
+        PageCatalog.load(tmp_path)
+
+
+def test_a_collection_cannot_be_versioned(tmp_path):
+    (tmp_path / "updates").mkdir()
+    write_page(tmp_path / "updates", "_index.md", 'title = "U"\nversion = "1.0"')
+    with pytest.raises(PageError, match="cannot be versioned"):
+        PageCatalog.load(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "text, problem",
+    [
+        ('[p]\n"1.0" = "abc"\n', "needs a SHA-256"),
+        (f'[p]\n"one" = "{"0" * 64}"\n', "malformed"),
+        (f'[p]\n"1.0" = "{"0" * 64}"\n"1.1" = "{"0" * 64}"\n', "two versions"),
+        ('p = "x"\n', "must be a table"),
+    ],
+)
+def test_a_malformed_versions_file_is_refused(tmp_path, text, problem):
+    (tmp_path / VERSIONS_NAME).write_text(text)
+    with pytest.raises(PageError, match=problem):
+        PageCatalog.load(tmp_path)
+
+
+def test_the_versions_file_round_trips_in_recorded_order(tmp_path):
+    versions = {"b": {"2.0": "1" * 64, "1.0": "2" * 64}, "a": {"1.0": "3" * 64}}
+    save_versions(tmp_path / VERSIONS_NAME, versions)
+    loaded = load_versions(tmp_path / VERSIONS_NAME)
+    assert loaded == versions and list(loaded["b"]) == ["2.0", "1.0"]
+
+
+def test_the_checked_in_pages_load_with_their_versions_recorded():
+    PageCatalog.load()
+
+
+def run_cli(*args):
+    return subprocess.run(
+        [sys.executable, "-m", "tools.page_version", *map(str, args)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_the_cli_records_a_version_and_refuses_to_rewrite_it(tmp_path):
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.0"', "Terms.")
+    shown = run_cli("--pages", tmp_path, "show")
+    assert "policy  1.0" in shown.stdout and "not recorded" in shown.stdout
+    assert run_cli("--pages", tmp_path, "record", "policy").returncode == 0
+    assert PageCatalog.load(tmp_path).pages[0].version == "1.0"
+    assert "recorded already" in run_cli("--pages", tmp_path, "record", "policy").stdout
+
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.0"', "Other.")
+    refused = run_cli("--pages", tmp_path, "record", "policy")
+    assert refused.returncode == 1 and "give it a new version" in refused.stderr
+    assert "CHANGED" in run_cli("--pages", tmp_path, "show").stdout
+
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.1"', "Other.")
+    assert run_cli("--pages", tmp_path, "record", "policy").returncode == 0
+    assert list(load_versions(tmp_path / VERSIONS_NAME)["policy"]) == ["1.0", "1.1"]
+
+    write_page(tmp_path, "policy.md", 'title = "Policy"\nversion = "1.2"', "Other.")
+    same = run_cli("--pages", tmp_path, "record", "policy")
+    assert same.returncode == 1 and "same text as 1.1" in same.stderr
+
+
+def test_the_hash_is_of_the_body_s_exact_bytes_even_without_a_final_newline(tmp_path):
+    # ADR 0043 gives `sed '1,/^+++$/d' <page>.md | sha256sum` to check it by hand
+    path = tmp_path / "policy.md"
+    path.write_bytes(b'+++\ntitle = "P"\nversion = "1.0"\n+++\n\nTerms.\nLast line.')
+    assert page_version(path)[1] == hashlib.sha256(b"\nTerms.\nLast line.").hexdigest()

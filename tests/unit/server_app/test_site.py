@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from golf.randomizer.roms import VANILLA_ROMS
 from server.app import create_app
 from server.config import Config
-from server.pages import PageCatalog
+from server.pages import VERSIONS_NAME, PageCatalog, page_version, save_versions
 from tests.unit.server_app.helpers import UNWRITTEN, app_client
 
 
@@ -135,6 +135,19 @@ def test_markdown_page_is_served_with_its_title_and_body(fake_builder, tmp_path)
     assert "<h1>Review &amp; Notes</h1>" in response.text
     assert "<p>A <strong>rendered</strong> paragraph.</p>" in response.text
     assert 'name="robots"' not in response.text
+    assert "page-version" not in response.text
+
+
+def test_a_versioned_page_shows_its_version_and_hash(fake_builder, tmp_path):
+    write_content_page(tmp_path, "review-page", 'title = "Review"\nversion = "1.2"')
+    _, digest = page_version(tmp_path / "review-page.md")
+    save_versions(tmp_path / VERSIONS_NAME, {"review-page": {"1.2": digest}})
+    pages = PageCatalog.load(tmp_path)
+    with app_client(builder=fake_builder, pages=pages) as test_client:
+        page = test_client.get("/pages/review-page").text
+    assert re.search(
+        rf'class="page-version"\s+data-version="1.2"\s+data-hash="{digest}"', page
+    )
 
 
 def test_unlisted_markdown_page_is_served_with_noindex(fake_builder, tmp_path):

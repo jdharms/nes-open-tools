@@ -1,0 +1,9 @@
+# The SHA-256 of each version of each versioned page's Markdown body, which the
+# site refuses to start without (server/pages.py, ADR 0043). Append only: a
+# recorded hash is never changed. golf-site-page-version record writes it.
+
+[contribution-policy]
+"1.0" = "8470b920466f65847d747d4d62b53e5f206916f0c296fa4098f23af67f587c9c"
+
+[privacy-policy]
+"1.1" = "dbb0db715fece7a3ccb279def29ed1d50e99c33e86b1fa23dc388da649c271af"

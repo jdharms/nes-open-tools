@@ -1266,3 +1266,8 @@ svg.health-plot text.legend.stored {
 svg.health-plot text.legend.fitted {
   fill: var(--pico-del-color);
 }
+
+/* A versioned page's hash is 64 hex digits, wider than a phone; let it break anywhere. */
+.page-version code {
+  overflow-wrap: anywhere;
+}

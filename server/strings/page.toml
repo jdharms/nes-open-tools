@@ -1,0 +1,7 @@
+# The Markdown pages under /pages/ (page.html): their text is the Markdown itself, and
+# these are the few strings the template adds around it.
+# Format: see common.toml, and server/CLAUDE.md "Player-facing text".
+
+[page.version]
+note = "small line at the foot of a versioned page, such as the contribution policy: its {version} (\"1.0\") and {hash}, the SHA-256 of the page's text as 64 hex digits, which identifies exactly which text a contributor agreed to; the hash belongs in <code>"
+text = "version {version}, hash: {hash}"

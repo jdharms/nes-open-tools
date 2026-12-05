@@ -4,6 +4,7 @@ nav_title = "Privacy Policy"
 order = 100
 enabled = true
 listed = true
+version = "1.1"
 +++
 
 ## Who we are
