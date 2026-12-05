@@ -465,5 +465,12 @@ def test_the_hole_table_marks_its_source_column_and_a_community_holes_author(cli
     ]
     # a header, 18 holes and the totals each have a source cell a phone hides
     assert table.count('class="hole-source"') == 20
-    # only the community hole repeats its author where a phone shows it
-    assert table.count('class="hole-author"') == 1
+    # only community holes repeat their author where a phone shows it: the one made
+    # above, and any the seed drew
+    with app_state(client).db.transaction() as conn:
+        (community,) = conn.execute(
+            "SELECT COUNT(*) FROM seed_holes WHERE seed_id = ? AND source_rom IS NULL",
+            (seed_id,),
+        ).fetchone()
+    assert community >= 1
+    assert table.count('class="hole-author"') == community

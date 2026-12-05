@@ -1,6 +1,105 @@
 {
-  "version": 1,
+  "version": 12,
   "holes": {
+    "c0001/forced_carry": {
+      "source": {
+        "file": "community/c0001/forced_carry.json"
+      },
+      "content_hash": "acc2a54d52ee9eee581069591d47c59b96924134939de75b578f15c465d92c5e",
+      "par": 4,
+      "distance": 430,
+      "author": "c0001"
+    },
+    "c0002/the_dog": {
+      "source": {
+        "file": "community/c0002/the_dog.json"
+      },
+      "content_hash": "c50aafed8e1c1be5617c472597635f6e1dff5f02960820f2235c27b504fda4ff",
+      "par": 3,
+      "distance": 250,
+      "author": "c0002"
+    },
+    "c0003/echo_falls_14": {
+      "source": {
+        "file": "community/c0003/echo_falls_14.json"
+      },
+      "content_hash": "64cd4c26cb226645d71322e946c6755094118282708d14a8ef02eac6dc75ddff",
+      "par": 3,
+      "distance": 140,
+      "author": "c0003"
+    },
+    "c0004/big_water": {
+      "source": {
+        "file": "community/c0004/big_water.json"
+      },
+      "content_hash": "d2db49faff2e569bcf25f41deec4077f62693a2427fa8a9903961f7941826b46",
+      "par": 3,
+      "distance": 217,
+      "author": "c0004"
+    },
+    "c0004/the_fox": {
+      "source": {
+        "file": "community/c0004/the_fox.json"
+      },
+      "content_hash": "2509e6aa944d4cc0afbf9b7b79eed4cff002c6ad6e4aea6b07cf9be3c8b02fbb",
+      "par": 3,
+      "distance": 228,
+      "author": "c0004"
+    },
+    "c0004/the_otter": {
+      "source": {
+        "file": "community/c0004/the_otter.json"
+      },
+      "content_hash": "c60cfe759e27bc345433296d72c3ba7bc7251d017de68ee173cb98828d5c4671",
+      "par": 3,
+      "distance": 224,
+      "author": "c0004"
+    },
+    "c0005/almost_done": {
+      "source": {
+        "file": "community/c0005/almost_done.json"
+      },
+      "content_hash": "1f6f7e494467d30ee021306baf0135c99f43cf087912e8454b52cb82014e601b",
+      "par": 5,
+      "distance": 541,
+      "author": "c0005"
+    },
+    "c0005/atolls": {
+      "source": {
+        "file": "community/c0005/atolls.json"
+      },
+      "content_hash": "6be55eb828bda338ce2b4950090ccf316796429c3ebd46d630ec1a77676276d6",
+      "par": 5,
+      "distance": 571,
+      "author": "c0005"
+    },
+    "c0005/the_road_hole": {
+      "source": {
+        "file": "community/c0005/the_road_hole.json"
+      },
+      "content_hash": "40a9f5d33fa0dce9c232c099e8d883fb69ce494824fda2aea11c8d26f049970c",
+      "par": 4,
+      "distance": 494,
+      "author": "c0005"
+    },
+    "c0006/comma": {
+      "source": {
+        "file": "community/c0006/comma.json"
+      },
+      "content_hash": "f81f8f277a4369f090cb396b981a6176f55c0242eb03c3662fcad3cb359f94a7",
+      "par": 3,
+      "distance": 240,
+      "author": "c0006"
+    },
+    "c0006/forest_pocket": {
+      "source": {
+        "file": "community/c0006/forest_pocket.json"
+      },
+      "content_hash": "b0947ea85b766ae3163b9326d0b3bb36dfddfe62bbd49258c3f974348f06eb9a",
+      "par": 3,
+      "distance": 215,
+      "author": "c0006"
+    },
     "jp_australia/01": {
       "source": {
         "rom": "mario_open_jp",

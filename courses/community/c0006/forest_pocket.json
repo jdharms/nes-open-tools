@@ -1,0 +1,302 @@
+{
+  "author": "c0006",
+  "hole": 1,
+  "par": 3,
+  "distance": 215,
+  "handicap": 1,
+  "scroll_limit": 1,
+  "green": {
+    "x": 78,
+    "y": 89
+  },
+  "tee": {
+    "x": 51,
+    "y": 202
+  },
+  "flag_positions": [
+    {
+      "x_offset": 32,
+      "y_offset": 66
+    },
+    {
+      "x_offset": 136,
+      "y_offset": 105
+    },
+    {
+      "x_offset": 38,
+      "y_offset": 32
+    },
+    {
+      "x_offset": 157,
+      "y_offset": 159
+    }
+  ],
+  "terrain": {
+    "width": 22,
+    "height": 30,
+    "rows": [
+      "A0 A1 A2 A3 A0 A1 A2 B8 A5 AA A2 A3 A0 A1 A2 A3 A0 A1 A2 A3 A6 82",
+      "A2 A3 A0 A1 A2 A3 A0 AC 3F B6 A0 A1 A2 A3 A0 A1 A2 A3 A0 A1 B2 B6",
+      "A0 A1 A2 A3 A0 A1 A2 A3 A8 A1 A2 A3 A0 A1 A2 A3 A0 A1 B4 A3 A0 A1",
+      "A2 A3 A0 A1 A2 B8 A5 AA B4 B9 A5 AA B4 A3 A0 A1 A2 B8 3F AA A2 A3",
+      "A0 A1 B4 B8 A5 AB 84 98 98 98 98 87 94 AA A2 A3 A0 AC B1 B6 A0 A1",
+      "A2 B8 3F AB 84 85 DF DF DF DF 9E DF 9C 81 A5 AA A2 A3 A0 A1 A2 A3",
+      "A0 AC B1 B7 90 40 44 4B 43 41 9D DF 9D DF 81 3F A4 A1 A2 A3 A0 A1",
+      "A2 A3 A0 AC 9A 6A 27 27 27 59 DF 3E 9E DF 9C 81 B5 A3 A0 A1 A2 A3",
+      "A0 A1 A2 B9 88 48 27 27 59 DF DF DF 9F DF 9D DF 8A AA A2 A3 A0 A1",
+      "A2 A3 A6 97 DF 70 71 59 DF DF DF DF DF DF 3E DF 9B B6 A0 A1 A2 A3",
+      "A0 A1 B2 89 DF DF 9E DF DF DF DF DF DF DF DF 9E 8B AA A2 A3 A0 A1",
+      "A2 B8 A5 88 DF DF 9D DF 25 25 DF DF DF DF DF 9F DF 96 A4 A1 A2 A3",
+      "A0 AC 97 DF 3E DF DF 25 68 27 62 63 DF DF DF 3E DF 96 B0 A3 A0 A1",
+      "A2 B8 89 DF 9E DF DF 25 78 27 27 27 57 25 DF 9E DF 96 A4 A1 A2 A3",
+      "A6 AB 88 3E 9F DF DF 25 58 27 27 27 6B 25 DF 9F DF 96 B0 A3 A0 A1",
+      "B3 80 9C DF DF DF DF 25 25 58 27 27 7B 25 DF DF 93 B6 A0 A1 A2 A3",
+      "85 DF 9D DF DF DF DF DF 25 25 74 77 DF DF 40 47 9B AA A2 B8 A5 AA",
+      "DF 3E DF DF DF DF DF 46 41 DF DF DF DF 40 27 49 9B B6 A0 AC 3F B6",
+      "DF 9E DF DF DF DF DF 48 27 44 4B 43 4A 71 27 27 9B AA A2 A3 A8 A1",
+      "DF 9F DF DF DF DF DF 6A 27 27 27 BC 59 DF 4C 6B 9B B6 A0 A1 A2 A3",
+      "DF DF 9C DF DF DF DF 7A 27 27 4D 9F DF 40 27 6F 9B AA A2 A3 A0 A1",
+      "DF DF 9D DF DF DF DF DF 74 75 71 4A 4A 27 27 7F 92 B6 A0 A1 A2 A3",
+      "DF DF DF 9E DF DF DF DF DF DF DF 58 27 27 6B DF 96 AA A2 A3 A0 A1",
+      "DF DF DF 9D DF DF DF DF DF DF DF DF 70 71 7B 83 B1 B6 A0 A1 A2 A3",
+      "DF DF DF DF DF DF DF DF DF DF DF DF DF DF 83 B6 A0 A1 A2 A3 A0 A1",
+      "DF DF DF DF DF 36 3C 38 DF 3E DF 3E DF 93 A9 A1 A2 B8 A5 AA A2 A3",
+      "DF DF DF DF DF 35 35 3A DF DF DF 9E DF 8B B5 A3 A0 AC 3F B6 A0 A1",
+      "DF DF DF DF DF DF DF DF DF DF DF 9F DF DF 81 AA A2 A3 A8 A1 A2 A3",
+      "DF DF DF DF DF DF DF DF DF DF DF DF DF DF DF 81 A5 AA B4 B9 A5 AA",
+      "DF DF DF DF DF DF DF DF DF DF DF DF DF DF DF DF 86 98 98 98 98 98"
+    ]
+  },
+  "attributes": {
+    "width": 11,
+    "height": 15,
+    "rows": [
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        3,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        3,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    ]
+  },
+  "greens": {
+    "width": 24,
+    "height": 24,
+    "rows": [
+      "29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C",
+      "2C 5C 4B 71 48 4B 85 71 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29",
+      "29 52 69 64 68 69 64 64 4A 4B 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C",
+      "2C 54 B0 B0 B0 B0 B0 B0 B0 59 51 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29",
+      "29 60 B0 3B 3B 3B 3B 3B 3B B0 61 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C",
+      "2C 60 B0 3B 3B 3B 3B 3B 3B B0 53 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29",
+      "29 60 B0 B0 3B 3B 3B B0 B0 B0 67 87 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C",
+      "2C 56 6D B0 B0 B0 B0 B0 B0 41 6E 83 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29",
+      "29 84 66 B0 B0 B0 B0 41 41 41 B0 69 4A 4B 71 2C 29 2C 29 2C 29 2C 29 2C",
+      "2C 70 66 B0 B0 B0 41 41 41 41 B0 B0 43 69 64 4A 4B 71 2C 29 2C 29 2C 29",
+      "29 2C 7E 75 B0 41 41 41 41 B0 B0 B0 43 43 43 B0 69 64 7D 2C 29 2C 29 2C",
+      "2C 29 2C 7E 65 6A 41 41 B0 B0 B0 B0 43 43 43 B0 B0 B0 76 7D 2C 29 2C 29",
+      "29 2C 29 2C 72 4C 63 4D 65 6A B0 B0 43 43 43 B0 B0 B0 B0 76 7D 2C 29 2C",
+      "2C 29 2C 29 2C 29 2C 29 86 4C 4D 6A 43 43 43 B0 B0 B0 B0 B0 67 73 2C 29",
+      "29 2C 29 2C 29 2C 29 2C 29 2C 29 80 5A 43 43 B0 B0 B0 B0 B0 6E 83 29 2C",
+      "2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 80 5A 43 B0 B0 B0 B0 B0 B0 59 51 29",
+      "29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 80 6D B0 B0 38 38 38 B0 B0 53 2C",
+      "2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 54 B0 B0 38 38 38 38 B0 67 73",
+      "29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 56 6D B0 38 38 38 38 B0 67 87",
+      "2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 54 B0 38 38 38 38 B0 67 73",
+      "29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 56 6D B0 38 38 B0 B0 55 2C",
+      "2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 7E 6A B0 B0 6B 4E 5F 29",
+      "29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 4C 63 63 4F 2C 29 2C",
+      "2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29 2C 29"
+    ]
+  },
+  "_debug": {}
+}

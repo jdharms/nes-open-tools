@@ -7,7 +7,7 @@ import pytest
 
 from golf.randomizer import community as community_module
 from golf.randomizer.authors import Authors
-from golf.randomizer.catalog import Catalog
+from golf.randomizer.catalog import VANILLA, Catalog
 from golf.randomizer.community import publish_course, publish_hole, withdraw_lineage
 from golf.randomizer.curation import CurationSnapshot, HoleCuration
 from golf.rendering.hole_renders import HoleRender, HoleRenders
@@ -129,4 +129,13 @@ def test_a_hole_has_four_pins_and_no_stroke_index(catalog):
 
 def test_no_community_holes_add_no_courses():
     renders = StubRenders()
-    assert community_courses(Catalog.load(), CURATION, AUTHORS, renders, "/d") == {}
+    catalog = Catalog.load()
+    vanilla = Catalog(
+        catalog.version,
+        {
+            hole_id: entry
+            for hole_id, entry in catalog.entries.items()
+            if entry.kind == VANILLA
+        },
+    )
+    assert community_courses(vanilla, CURATION, AUTHORS, renders, "/d") == {}

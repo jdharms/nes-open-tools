@@ -3,11 +3,13 @@
 import json
 import logging
 import re
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from golf.randomizer.catalog import HoleStore
+from golf.randomizer.curation import NEW_TAG, CurationSnapshot
 from golf.randomizer.generate import GenerationError
 from golf.randomizer.manifest import DEFAULT_MERCY_POINT, Manifest
 from golf.randomizer.music import TRACKS
@@ -188,8 +190,14 @@ def test_a_pool_that_cannot_fill_the_course_is_refused(catalog, curation, tmp_pa
 def test_a_new_minimum_the_pool_cannot_meet_has_its_own_notice(
     catalog, curation, tmp_path
 ):
-    # the checked-in catalog holds no community holes, so no nine can have two
-    builder = FakeBuilder(catalog, curation, HoleStore(), tmp_path / "x.nes")
+    # with no hole tagged new, no nine can have two
+    untagged = CurationSnapshot(
+        {
+            lineage: replace(record, tags=record.tags - {NEW_TAG})
+            for lineage, record in curation.holes.items()
+        }
+    )
+    builder = FakeBuilder(catalog, untagged, HoleStore(), tmp_path / "x.nes")
     with app_client(strings=UNWRITTEN, builder=builder) as test_client:
         form = FormState.default()
         form.new_min = True

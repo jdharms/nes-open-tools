@@ -66,12 +66,15 @@ def test_the_rangefinder_metadata_serves_the_renders_by_absolute_path(
     assert client.get(hole["image"]).status_code == 200
 
 
-def test_the_rangefinder_metadata_has_no_courses_without_renders(tmp_path):
+def test_the_rangefinder_metadata_has_no_vanilla_courses_without_renders(tmp_path):
     config = Config(database=":memory:", rangefinder_dir=tmp_path)
     with TestClient(create_app(config)) as client:
         response = client.get("/rangefinder/metadata.json")
         assert response.status_code == 200
-        assert response.json() == {"courses": {}}
+        # community holes are rendered on demand, so only they can be listed
+        assert all(
+            course.startswith("community-") for course in response.json()["courses"]
+        )
 
 
 def write_content_page(
