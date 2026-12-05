@@ -1,16 +1,17 @@
-"""The pages that stand alone: home, ROM setup, the rangefinder, the Markdown pages, the
-favicon and the health check."""
+"""The pages that stand alone: home, ROM setup, the rangefinder and its metadata, the
+Markdown pages, the favicon and the health check."""
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
 from golf.randomizer.roms import VANILLA_ROMS
-from golf.rendering.rangefinder import METADATA
 
 from ..auth import current_user
+from ..builder import SeedBuilder
 from ..dailies import card_for, daily_seed, load_day_results, previous_daily
 from ..pages import ContentPage, PageCatalog
+from ..rangefinder import community_courses, vanilla_courses
 from ..static_files import FAVICON, REVALIDATE, STATIC_DIR
 from ..strings import Strings
 
@@ -20,6 +21,8 @@ ROM_SCRIPT_STRINGS = "rom.status"
 RANGEFINDER_SCRIPT_STRINGS = "rangefinder.script"
 #: where the rangefinder's renders (`Config.rangefinder_dir`) are served
 RANGEFINDER_DATA_URL = "/rangefinder-data"
+#: the rangefinder's metadata: the vanilla renders' and the community holes'
+RANGEFINDER_METADATA_URL = "/rangefinder/metadata.json"
 #: the collection whose newest entry the home page names, when it has a summary (ADR 0031)
 LATEST_UPDATE_PAGE = "updates"
 
@@ -112,10 +115,26 @@ def site_router(templates: Jinja2Templates, pages: PageCatalog) -> APIRouter:
             "rangefinder.html",
             {
                 "page": "rangefinder",
-                "metadata_url": f"{RANGEFINDER_DATA_URL}/{METADATA}",
+                "metadata_url": RANGEFINDER_METADATA_URL,
                 "rangefinder_strings": strings.for_script(RANGEFINDER_SCRIPT_STRINGS),
             },
         )
+
+    @router.get(RANGEFINDER_METADATA_URL)
+    def rangefinder_metadata(request: Request):
+        builder: SeedBuilder = request.app.state.builder
+        courses = vanilla_courses(
+            request.app.state.config.rangefinder_dir, RANGEFINDER_DATA_URL
+        )
+        with request.state.sample.phase("render"):
+            courses |= community_courses(
+                builder.catalog,
+                builder.curation,
+                builder.authors,
+                request.app.state.renders,
+                RANGEFINDER_DATA_URL,
+            )
+        return JSONResponse({"courses": courses}, headers={"Cache-Control": "no-cache"})
 
     # Pages link the icon by its versioned static URL. This is for what cannot: a browser
     # showing a manifest or an image, and a crawler that asks without reading the page.

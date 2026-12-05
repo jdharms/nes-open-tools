@@ -4,18 +4,20 @@ NES Open Tournament Golf - Hole curation editor
 
 Reads and edits `data/catalog/curation.json`, the freely-edited half of the hole catalog
 (docs/catalog.md). This pass covers families - the holes a person has judged to be the same
-hole in two releases or tee setups. Tags, drawability and display names are still edited by
-hand; an existing record keeps them untouched.
+hole in two releases or tee setups - and display names. Tags and drawability are still
+edited by hand; an existing record keeps them untouched.
 
   list     every catalog lineage with its family
   show     one hole: its catalog entry, its record, its family and its rangefinder link
   family   list, set, clear and rename families
+  name     set or clear a hole's display name, which a loose community hole needs
   suggest  candidate families read out of the hole data, to accept or reject
   check    curated lineages the catalog lacks, and families with one member
 """
 
 import argparse
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from golf.randomizer.catalog import (
@@ -42,6 +44,7 @@ examples:
   golf-curate family set nes_uk_01 nes_uk/01 jp_japan/01
   golf-curate show nes_uk/01
   golf-curate family list
+  golf-curate name pinesfan/island_green "Island Green"
   golf-curate check
 """
 
@@ -227,6 +230,20 @@ def cmd_suggest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_name(args: argparse.Namespace) -> int:
+    catalog, curation = load(args)
+    lineage = catalog[args.lineage].id.lineage
+    if args.clear == (args.name is not None):
+        raise CatalogError("give a name, or --clear, but not both")
+    name = None if args.clear else args.name.strip()
+    if name == "":
+        raise CatalogError("a display name cannot be blank")
+    record = curation.for_hole(lineage)
+    write(curation.with_record(lineage, replace(record, display_name=name)), args)
+    print(f"{lineage}: {name or 'no display name'}")
+    return 0
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     catalog, curation = load(args)
     problems = [
@@ -333,7 +350,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     check.set_defaults(func=cmd_check)
 
-    for writer in (family_set, family_clear, family_rename, suggest):
+    name = commands.add_parser("name", help="set or clear a hole's display name")
+    name.add_argument("lineage", help="a lineage such as pinesfan/island_green")
+    name.add_argument("name", nargs="?", help="the display name")
+    name.add_argument("--clear", action="store_true", help="drop the display name")
+    name.set_defaults(func=cmd_name)
+
+    for writer in (family_set, family_clear, family_rename, suggest, name):
         writer.add_argument(
             "--dry-run", action="store_true", help="report without writing"
         )

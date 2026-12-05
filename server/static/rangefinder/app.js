@@ -8,6 +8,10 @@ const root = document.getElementById("rangefinder");
 const t = makeT("rangefinder-strings");
 const text = {
   holeOption: (number) => t("rangefinder.script.hole_option", { number }),
+  group: (kind) =>
+    kind === "community_courses"
+      ? t("rangefinder.script.group_community_courses")
+      : t("rangefinder.script.group_community"),
   holeInfo: (par, distance, strokeIndex) =>
     strokeIndex == null
       ? t("rangefinder.script.hole_info", { par, distance })

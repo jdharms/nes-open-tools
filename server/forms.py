@@ -79,6 +79,8 @@ MODES_NOT_FROM_US_ALONE = frozenset({"par_3", "executive"})
 #: courses leave them out: a derived par 3 shares its base's family, and so would take
 #: half its base's place on the course's par 4s and par 5s (ADR 0028)
 SHORT_MODES = frozenset({"par_3", "executive"})
+#: how many new holes each nine gets when the form asks for them (ADR 0042)
+NEW_MIN_PER_NINE = 2
 
 #: FormError reasons, each shown by its own strings key in generate.html
 NO_SOURCES = "no_sources"
@@ -125,6 +127,11 @@ class FormState:
     wind_direction: str = ""
     banned: set[str] = field(default_factory=set)
     required_bag: set[str] = field(default_factory=set)
+    #: whether community holes are in the pool, and whether each nine must have
+    #: `NEW_MIN_PER_NINE` holes tagged new, which only community holes are; the second
+    #: is read only with the first
+    community: bool = True
+    new_min: bool = False
 
     @classmethod
     def default(cls) -> "FormState":
@@ -170,6 +177,8 @@ class FormState:
             wind_direction=text("wind_direction"),
             banned=chosen("banned"),
             required_bag=chosen("required_bag"),
+            community=bool(text("community")),
+            new_min=bool(text("new_min")),
         )
 
     def has_club_rules(self) -> bool:
@@ -186,6 +195,10 @@ class FormState:
         pairs += [("sources", source) for source in SOURCES if source in self.sources]
         if self.allow_family_repeats:
             pairs.append(("allow_family_repeats", "on"))
+        if self.community:
+            pairs.append(("community", "on"))
+        if self.new_min:
+            pairs.append(("new_min", "on"))
         pairs += [
             ("draw_rule", self.draw_rule),
             ("mirror_chance", self.mirror_chance),
@@ -282,9 +295,18 @@ def request_from_state(state: FormState) -> dict:
             else [club.label for club in sorted(required)],
         },
     }
+    include = []
     if not vanilla and state.mode in SHORT_MODES:
         # par 3s beyond the vanilla ones are the forward tees of longer holes
-        request["include"] = ["derived"]
+        include.append("derived")
+    if not vanilla and state.community:
+        include.append("community")
+        if state.new_min:
+            request["constraints"].append(
+                {"rule": "new_min", "per_nine": NEW_MIN_PER_NINE}
+            )
+    if include:
+        request["include"] = include
     return request
 
 

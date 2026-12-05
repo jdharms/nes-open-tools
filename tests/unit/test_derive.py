@@ -9,6 +9,7 @@ import pytest
 from golf.formats.hole_data import HoleData
 from golf.randomizer import delta as hole_delta
 from golf.randomizer import derive as derive_module
+from golf.randomizer.authors import AuthorError, Authors
 from golf.randomizer.catalog import (
     DERIVED,
     REPO_ROOT,
@@ -39,6 +40,7 @@ from golf.randomizer.twins import signatures
 from tests.synthetic_holes import synthetic_hole, write_courses
 
 LINEAGE = "jdharms/nes_us_02_short"
+AUTHORS = Authors({"jdharms": "jdharms"})
 
 
 @pytest.fixture(autouse=True)
@@ -96,6 +98,7 @@ def published(workspace):
         LINEAGE,
         "jdharms",
         root=index.parent,
+        authors=AUTHORS,
     )
     derivation.write(index, curation)
     return store, index, curation, derivation
@@ -112,6 +115,7 @@ def derive_again(published, hole: HoleData, lineage: str = LINEAGE, **options):
         lineage,
         options.pop("author", "jdharms"),
         root=index.parent,
+        authors=AUTHORS,
         **options,
     )
 
@@ -365,8 +369,8 @@ def test_refusals(published):
         derive_again(published, hole, "nes_us/02_short")
     with pytest.raises(DeriveError, match="not a vanilla hole"):
         derive_again(published, hole, "jdharms/chained", base=LINEAGE)
-    with pytest.raises(DeriveError, match="needs an author"):
-        derive_again(published, hole, "jdharms/other", author="")
+    with pytest.raises(AuthorError, match="not in the author registry"):
+        derive_again(published, hole, "jdharms/other", author="stranger")
     with pytest.raises(DeriveError, match="not a hole derived from nes_us/03"):
         derive_again(published, hole, LINEAGE, base="nes_us/03")
     with pytest.raises(CatalogError, match="not in the catalog"):

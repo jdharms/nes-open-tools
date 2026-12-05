@@ -39,6 +39,7 @@ EXAMPLES = {
     "executive": {"rule": "executive"},
     "par_3": {"rule": "par_3"},
     "expert_cap": {"rule": "expert_cap", "per_nine": 1},
+    "new_min": {"rule": "new_min", "per_nine": 2},
     "distinct_families": {"rule": "distinct_families"},
     "slot": {"rule": "slot", "hole": [9, 18], "where": {"par": 5}},
     "vanilla_course": {"rule": "vanilla_course", "course": "jp_uk"},
@@ -52,6 +53,7 @@ PUBLIC = {
     "par_3",
     "vanilla_course",
     "expert_cap",
+    "new_min",
 }
 ROLLED = {"natural_par", "executive"}
 
@@ -89,9 +91,9 @@ def test_a_rule_is_the_same_however_its_keys_are_ordered():
     )
 
 
-def test_only_the_modes_and_the_expert_cap_are_public():
+def test_only_the_modes_the_expert_cap_and_the_new_minimum_are_public():
     assert {name for name, kind in RULES.items() if kind.public} == PUBLIC
-    for name in sorted(PUBLIC - {"expert_cap"}):
+    for name in sorted(PUBLIC - {"expert_cap", "new_min"}):
         check_public(parse_rules([EXAMPLES[name]]))
     for name in sorted(set(EXAMPLES) - PUBLIC):
         with pytest.raises(RuleError, match="not a rule settings may hold"):
@@ -119,6 +121,8 @@ def test_only_the_modes_and_the_expert_cap_are_public():
         ({"rule": "vanilla_course", "course": "nes_us", "holes": "front"}, "unknown"),
         ({"rule": "no_consecutive"}, "pars or where"),
         ({"rule": "expert_cap", "per_nine": 10}, "per_nine"),
+        ({"rule": "new_min", "per_nine": 0}, "per_nine"),
+        ({"rule": "new_min", "per_nine": 10}, "per_nine"),
         ({"rule": "slot", "hole": 19, "where": {"par": 5}}, "hole number"),
         ({"rule": "compare", "left": "front", "right": "back", "min": 0}, "missing"),
         (
@@ -287,3 +291,12 @@ def test_executive_draws_two_to_six_par_fours_and_no_fives():
         fours[mix[4]] += 1
     assert set(fours) == {2, 3, 4, 5, 6}
     assert min(fours.values()) > 60
+
+
+def test_a_new_minimum_goes_once_beside_any_mode_but_a_vanilla_course():
+    minimum = EXAMPLES["new_min"]
+    check_public(parse_rules([EXAMPLES["standard"], minimum]))
+    with pytest.raises(RuleError, match="at most one new_min"):
+        check_public(parse_rules([EXAMPLES["standard"], minimum, minimum]))
+    with pytest.raises(RuleError, match="plays its own holes"):
+        check_public(parse_rules([EXAMPLES["vanilla_course"], minimum]))

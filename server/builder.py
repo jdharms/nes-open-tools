@@ -19,6 +19,7 @@ from pathlib import Path
 from golf.core.patches import QrCredentials
 from golf.formats.hole_data import HoleData
 from golf.randomizer import transform_cache
+from golf.randomizer.authors import DEFAULT_AUTHORS, Authors
 from golf.randomizer.build import (
     PlayerOptions,
     build_unfinished,
@@ -66,9 +67,12 @@ class SeedBuilder:
         store: HoleStore,
         rom_path: Path,
         concurrency: int = 1,
+        authors: Authors | None = None,
     ):
         self.catalog = catalog
         self.curation = curation
+        #: the names community hole credits show as (ADR 0041)
+        self.authors = Authors() if authors is None else authors
         self.store = store
         self.rom_path = Path(rom_path)
         self._builds = threading.Semaphore(concurrency)
@@ -85,6 +89,7 @@ class SeedBuilder:
             curation=CurationSnapshot.load(DEFAULT_CURATION),
             store=HoleStore(config.holes_dir),
             rom_path=Path(config.rom_dir) / vanilla_rom(US_ROM).filename,
+            authors=Authors.load(DEFAULT_AUTHORS),
         )
 
     def vanilla(self) -> bytes:

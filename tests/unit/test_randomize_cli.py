@@ -326,6 +326,7 @@ def test_rules_lists_the_rules_a_request_may_use():
         "executive",
         "expert_cap",
         "natural_par",
+        "new_min",
         "par_3",
         "standard",
         "vanilla_course",

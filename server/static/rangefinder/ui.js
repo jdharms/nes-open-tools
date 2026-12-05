@@ -31,14 +31,16 @@ export class UIController {
       option.value = courseId;
       option.textContent = course.name;
       let parent = this.courseSelect;
-      if (course.group) {
-        if (!groups.has(course.group)) {
+      // a vanilla group's label is a game's title; a community group's is a string
+      const key = course.group ?? course.group_kind;
+      if (key) {
+        if (!groups.has(key)) {
           const group = document.createElement("optgroup");
-          group.label = course.group;
+          group.label = course.group ?? this.text.group(course.group_kind);
           this.courseSelect.appendChild(group);
-          groups.set(course.group, group);
+          groups.set(key, group);
         }
-        parent = groups.get(course.group);
+        parent = groups.get(key);
       }
       parent.appendChild(option);
     }
@@ -108,7 +110,8 @@ export class UIController {
     for (const hole of this.metadata.courses[courseId].holes) {
       const option = document.createElement("option");
       option.value = String(hole.number);
-      option.textContent = this.text.holeOption(hole.number);
+      // a loose community hole goes by its name, which is data
+      option.textContent = hole.name ?? this.text.holeOption(hole.number);
       this.holeSelect.appendChild(option);
     }
   }

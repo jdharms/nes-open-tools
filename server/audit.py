@@ -24,6 +24,10 @@ REPLACE = "replace"
 HOST = "host"
 RELEASE = "release"
 HOSTED_DOWNLOAD = "hosted_download"
+#: a community hole author paired with, or unpaired from, a site account
+#: (`server/author_accounts.py`); the detail names the account
+PAIR = "pair"
+UNPAIR = "unpair"
 
 #: target types, and what target_id holds for each
 #: a seed's URL id
@@ -35,6 +39,8 @@ ROUND = "round"
 HOSTED_ROM = "hosted_rom"
 #: a daily's date, YYYY-MM-DD
 DAILY = "daily"
+#: a community hole author's slug (data/catalog/authors.json)
+AUTHOR = "author"
 
 
 def record(

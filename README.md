@@ -101,9 +101,9 @@ Build a standalone editor executable with `uv run pyinstaller run_editor.spec`.
 | `golf-extract-tables <rom> [out.json]` | Decompression tables -> `data/tables/compression_tables.json` |
 | `golf-analyze-putting` | Putting surface sizes -> `data/statistics/putting_surface_sizes.json` |
 | `golf-catalog-sync [courses_root] [--check]` | Add dumped vanilla holes to the randomizer catalog and verify the rest -> `data/catalog/holes.json`; see `docs/catalog.md` |
-| `golf-curate list/show/family/suggest/check` | Read and edit hole curation -> `data/catalog/curation.json`; `suggest` proposes families from the hole data; see `docs/catalog.md` |
+| `golf-curate list/show/family/name/suggest/check` | Read and edit hole curation -> `data/catalog/curation.json`; `name` sets a hole's display name; `suggest` proposes families from the hole data; see `docs/catalog.md` |
 | `golf-derive new/export/show/check` | Publish an edited vanilla hole as a derived hole: a delta under `data/catalog/derived/`, a catalog entry and a curation record; see `docs/derived_holes.md` |
-| `golf-community hole/course/check` | Publish a community hole, or a community course's 18 holes, as frozen copies beside the catalog index, with their entries; see `docs/community_holes.md` |
+| `golf-community hole/course/withdraw/new/check` | Publish a community hole, or a community course's 18 holes, as frozen copies beside the catalog index, with their entries, crediting authors from `data/catalog/authors.json`; withdraw one on request; tag the newest `new` and roll them off, dated in `data/catalog/new_holes.json`; see `docs/community_holes.md` |
 | `golf-hazard-stamps [courses_root] [--check]` | Regenerate the editor's built-in hazard stamps from every enclosed bunker and water hazard in the vanilla courses -> `data/stamps/built-in/hazard/` |
 | `golf-feature-style [courses_root] [--check]` | Regenerate the tile statistics the editor's feature, out-of-bounds and green brushes fit with, from the vanilla courses -> `data/tables/feature_style.json`; see `docs/feature_brush.md` |
 
@@ -260,3 +260,10 @@ session secret, sessions are signed with a secret that lasts until the process e
 ```bash
 uv run pytest
 ```
+
+## License
+
+The repository is under the PolyForm Noncommercial License 1.0.0 (`LICENSE`), except
+the community contributions in `courses/community/` and `data/catalog/community/`,
+which remain their contributors' and are not covered by it; the `README.md` in each says
+so.

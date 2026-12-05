@@ -43,7 +43,7 @@ from .catalog import (
     HoleId,
 )
 from .music import RANDOM, TRACKS, track
-from .rules import MODES, Rule, RuleError, check_public, parse_rules
+from .rules import MODES, NEW_MIN, Rule, RuleError, check_public, parse_rules
 from .transforms import TransformError, parse_transform
 from .wind import DIRECTION_PROFILES, SPEED_PROFILES, VANILLA
 from .words import MagicWordsError, check_magic_words
@@ -297,9 +297,10 @@ class Settings:
     include: frozenset[str] = frozenset()
     exclude_tags: frozenset[str] = frozenset()
     allow_family_repeats: bool = False
-    #: the course's rules (`golf/randomizer/rules.py`): one course mode and at most one
-    #: expert cap (ADR 0025). Nothing is added to them but the family rule. The default
-    #: is a standard par 72 with at most `DEFAULT_EXPERTS_PER_NINE` expert holes a nine.
+    #: the course's rules (`golf/randomizer/rules.py`): one course mode, at most one
+    #: expert cap (ADR 0025) and at most one new-hole minimum (ADR 0042). Nothing is
+    #: added to them but the family rule. The default is a standard par 72 with at most
+    #: `DEFAULT_EXPERTS_PER_NINE` expert holes a nine.
     constraints: tuple[Rule, ...] = standard_rules()
     #: how the holes' wind speeds are chosen, one of `wind.SPEED_PROFILES`
     wind_speed_profile: str = VANILLA
@@ -345,6 +346,12 @@ class Settings:
         except RuleError as problem:
             raise ManifestError(f"constraints: {problem}") from None
         object.__setattr__(self, "constraints", rules)
+        if COMMUNITY not in self.include and any(
+            rule.name == NEW_MIN for rule in rules
+        ):
+            raise ManifestError(
+                f"constraints: {NEW_MIN} needs include to name {COMMUNITY}"
+            )
         if self.wind_speed_profile not in SPEED_PROFILES:
             raise ManifestError(
                 f"wind_speed_profile must be one of {', '.join(SPEED_PROFILES)}, "

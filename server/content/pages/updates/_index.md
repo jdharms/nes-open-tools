@@ -1,8 +1,7 @@
 +++
 title = "Updates"
 nav_title = "Updates"
-order = 100
+order = 200
 enabled = true
 listed = true
 +++
-

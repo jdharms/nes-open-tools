@@ -14,6 +14,7 @@
       {% elif error == "required_bag_over_max" %}{{ t("generate.error.required_bag_over_max", count=error_values.count, max=error_values.max) }}
       {% elif error == "required_bag_banned" %}{{ t("generate.error.required_bag_banned", clubs=error_values.clubs) }}
       {% elif error == "pool" %}{{ t("generate.error.pool") }}
+      {% elif error == "new_pool" %}{{ t("generate.error.new_pool", per_nine=options.new_min_per_nine) }}
       {% elif error == "rate_limited" %}{{ t("generate.error.rate_limited") }}
       {% elif error == "unavailable" %}{{ t("generate.error.unavailable") }}
   {% else %}{{ t("generate.error.invalid", field=error_values.field) }}{% endif %}
@@ -59,6 +60,26 @@
           <cite>{{ rom.title }}</cite>
         </label>
       {% endfor %}
+      <label>
+        <input type="checkbox"
+               id="generate-community"
+               name="community"
+               {% if form.community %}checked{% endif %}>
+        <span class="source-title">{{ t("generate.community.label") }}</span>
+      </label>
+    </fieldset>
+
+    {# Only community holes are new, so this is read only with them included; site.css
+       hides it otherwise. #}
+    <fieldset class="not-vanilla new-min">
+      <label>
+        <input type="checkbox"
+               role="switch"
+               name="new_min"
+               {% if form.new_min %}checked{% endif %}>
+        {{ t("generate.new_min.label", per_nine=options.new_min_per_nine) }}
+      </label>
+      <small>{{ t("generate.new_min.help", per_nine=options.new_min_per_nine) }}</small>
     </fieldset>
 
     <fieldset>
@@ -71,6 +92,7 @@
       </label>
       <small>{{ t("generate.family_repeats.help") }}</small>
     </fieldset>
+
 
     <div class="not-vanilla">
       <label for="generate-draw-rule">{{ t("generate.draw_rule.label") }}</label>

@@ -96,6 +96,14 @@ text = "← → Change flag | ESC Close"
 note = "plain: hole selector option; receives number"
 text = "Hole {number}"
 
+[rangefinder.script.group_community_courses]
+note = "plain: course dropdown group header over courses made by players"
+text = "Community Courses"
+
+[rangefinder.script.group_community]
+note = "plain: course dropdown group header over players' names; each player's loose holes, picked by hole name"
+text = "Community Holes"
+
 [rangefinder.script.hole_info]
 note = "plain: current hole summary; receives par and distance in yards"
 text = "Par {par} • {distance}y"

@@ -13,6 +13,7 @@ import sys
 import pytest
 
 from golf.formats.hole_data import HoleData
+from golf.randomizer.authors import Authors
 from golf.randomizer.build import build_unfinished
 from golf.randomizer.catalog import (
     DEFAULT_INDEX,
@@ -88,7 +89,7 @@ def test_a_forward_tee_is_published_drawn_and_built(vanilla_courses, scratch, tm
     edited = tmp_path / "us_12_short.json"
     forward_tee(vanilla_courses, edited)
     before = Catalog.load(index)
-    new = ("new", "nes_us/12", edited, LINEAGE, "--author", "jdharms")
+    new = ("new", "nes_us/12", edited, LINEAGE, "--author", "c0001")
 
     dry = run(index, curation, *new, "--dry-run")
     assert dry.returncode == 0, dry.stderr
@@ -211,6 +212,7 @@ def test_a_hole_cropped_at_the_top_is_published_as_an_offset(vanilla_courses, sc
         "community/nes_us_12_short5",
         "jdharms",
         root=index.parent,
+        authors=Authors({"jdharms": "jdharms"}),
     )
     delta = derivation.delta
     assert delta["row_offset"] == 2

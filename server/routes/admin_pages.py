@@ -51,6 +51,13 @@ from ..admin_ratings import (
     user_index,
 )
 from ..auth import current_user
+from ..author_accounts import (
+    PairingError,
+    author_for_user,
+    pair_author,
+    pairings,
+    unpair_author,
+)
 from ..builder import BuilderUnavailableError, SeedBuilder
 from ..dailies import (
     DailyError,
@@ -89,6 +96,7 @@ PageNumber = Annotated[int, Query(ge=1)]
 #: the metrics window cannot exceed the raw samples' retention period
 MetricsDays = Annotated[int, Query(ge=1, le=RETENTION_DAYS)]
 Note = Annotated[str, Form()]
+AuthorSlug = Annotated[str, Form()]
 
 
 def _redirect(path: str, result: str) -> RedirectResponse:
@@ -418,7 +426,57 @@ def admin_router(templates: Jinja2Templates) -> APIRouter:
         if detail is None:
             raise not_found()
         handicap = user_index(db_of(request), user_id, parameters_of(request))
-        return render(request, "user.html", {"detail": detail, "handicap": handicap})
+        builder: SeedBuilder = request.app.state.builder
+        paired = pairings(db_of(request))
+        return render(
+            request,
+            "user.html",
+            {
+                "detail": detail,
+                "handicap": handicap,
+                "author": author_for_user(db_of(request), user_id),
+                "authors": builder.authors,
+                "unpaired": [slug for slug in builder.authors if slug not in paired],
+            },
+        )
+
+    @router.post("/users/{user_id}/pair")
+    def pair(request: Request, user_id: int, admin: Admin, author: AuthorSlug):
+        builder: SeedBuilder = request.app.state.builder
+        if author not in builder.authors:
+            return _redirect(f"/admin/users/{user_id}", "unknown_author")
+        try:
+            pair_author(db_of(request), author, user_id, admin.id)
+        except KeyError:
+            raise not_found() from None
+        except PairingError:
+            return _redirect(f"/admin/users/{user_id}", "already_paired")
+        return _redirect(f"/admin/users/{user_id}", "author_paired")
+
+    @router.get("/authors", response_class=HTMLResponse)
+    def authors(request: Request):
+        builder: SeedBuilder = request.app.state.builder
+        paired = pairings(db_of(request))
+        return render(
+            request,
+            "authors.html",
+            {
+                "authors": builder.authors,
+                "pairings": paired,
+                # pairings whose author the registry no longer lists
+                "orphans": [
+                    p for slug, p in paired.items() if slug not in builder.authors
+                ],
+            },
+        )
+
+    @router.post("/authors/{author}/unpair")
+    def unpair(request: Request, author: str, admin: Admin):
+        try:
+            unpair_author(db_of(request), author, admin.id)
+        except KeyError:
+            raise not_found() from None
+        return _redirect("/admin/authors", "author_unpaired")
 
     @router.get("/metrics", response_class=HTMLResponse)
     def metrics(request: Request, days: MetricsDays = METRICS_DAYS):

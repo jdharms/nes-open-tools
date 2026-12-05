@@ -3,6 +3,7 @@
 import pytest
 from markupsafe import Markup, escape
 
+from golf.randomizer.authors import Authors
 from golf.randomizer.catalog import US_ROM
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.roms import vanilla_rom
@@ -39,7 +40,7 @@ def seed_hole(**changes) -> SeedHole:
 
 
 def test_a_hole_view_names_a_source_rom_for_a_vanilla_hole_only():
-    vanilla = _hole_view(seed_hole(), CurationSnapshot())
+    vanilla = _hole_view(seed_hole(), CurationSnapshot(), Authors())
     assert (vanilla.rom_title, vanilla.source_hole) == (vanilla_rom(US_ROM).title, 12)
     assert vanilla.course
 
@@ -55,6 +56,7 @@ def test_a_hole_view_names_a_source_rom_for_a_vanilla_hole_only():
             source_hole=None,
         ),
         CurationSnapshot(),
+        Authors(),
     )
     assert (derived.rom_title, derived.course, derived.source_hole) == (None,) * 3
     assert (derived.author, derived.par, derived.distance) == ("jdharms", 3, 190)
@@ -81,3 +83,14 @@ def test_a_slope_shows_on_golfs_scale(slope, shown):
 )
 def test_better_than_scratch_is_written_with_a_plus(value, places, shown):
     assert golf_figure(value, places) == shown
+
+
+def test_a_hole_view_shows_the_registered_name_for_its_credit():
+    authors = Authors({"pinesfan": "Pines Fan"})
+    community = _hole_view(
+        seed_hole(hole_id="pinesfan/island", author="pinesfan", source_rom=None),
+        CurationSnapshot(),
+        authors,
+    )
+    assert community.author == "Pines Fan"
+    assert _hole_view(seed_hole(), CurationSnapshot(), authors).author == "Nintendo"

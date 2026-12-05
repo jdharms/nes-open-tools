@@ -1,5 +1,6 @@
 """Unit tests for generating a manifest from a catalog, curation and settings."""
 
+import dataclasses
 import json
 import re
 from itertools import pairwise
@@ -13,10 +14,12 @@ from golf.core.patches.signpost_color import SIGNPOST_COLORS
 from golf.core.patches.sram_defaults import Club, magic_bytes
 from golf.randomizer.build import BUILD_VERSION, FINISH_ABI_VERSION
 from golf.randomizer.catalog import (
+    COMMUNITY,
     JP_ROM,
     US_ROM,
     Catalog,
     CatalogEntry,
+    FileSource,
     HoleId,
     RomSource,
 )
@@ -26,12 +29,14 @@ from golf.randomizer.manifest import (
     SCHEMA,
     ClubRules,
     Manifest,
+    ManifestError,
     Settings,
     mode_rules,
     required_roms,
     standard_rules,
 )
 from golf.randomizer.pool import build_pool
+from golf.randomizer.rules import Rule
 from golf.randomizer.wind import BANDS, DIRECTION_PROFILES, SPEED_PROFILES
 from tests.standard_course import is_standard
 
@@ -330,6 +335,65 @@ def test_reports_a_par_the_pool_is_short_of():
     assert '"rule":"standard"' in message
     assert 'the pool has 3 holes matching {"par": 3}, in 3 families' in message
     assert "distinct_families" not in message
+
+
+def community_entry(hole_id: str, par: int) -> CatalogEntry:
+    return CatalogEntry(
+        HoleId.parse(hole_id), FileSource(f"{hole_id}.json"), "1" * 64, par, 400, "a"
+    )
+
+
+def new_counts(manifest: Manifest, new: set[str]) -> tuple[int, int]:
+    marked = [hole.id.lineage in new for hole in manifest.course.holes]
+    return sum(marked[:9]), sum(marked[9:])
+
+
+def tagged_new(lineages) -> CurationSnapshot:
+    return CurationSnapshot.from_json(
+        {lineage: {"tags": ["new"]} for lineage in lineages}
+    )
+
+
+def test_a_new_minimum_holds_on_each_nine():
+    community = [community_entry(f"a/four_{n}", 4) for n in range(8)]
+    new = {f"a/four_{n}" for n in range(4)}
+    holes = minimal_catalog(par4=20, extra=community)
+    settings = Settings(
+        include=frozenset({COMMUNITY}),
+        constraints=(
+            *standard_rules(),
+            Rule.parse({"rule": "new_min", "per_nine": 2}),
+        ),
+    )
+    for n in range(10):
+        seeded = dataclasses.replace(settings, prng_seed=f"s{n}")
+        drawn = generate(holes, tagged_new(new), seeded)
+        assert min(new_counts(drawn, new)) >= 2
+
+
+def test_a_new_minimum_the_pool_cannot_meet_is_reported():
+    community = [community_entry(f"a/four_{n}", 4) for n in range(4)]
+    holes = minimal_catalog(par4=20, extra=community)
+    settings = Settings(
+        prng_seed="abc",
+        include=frozenset({COMMUNITY}),
+        constraints=(
+            *standard_rules(),
+            Rule.parse({"rule": "new_min", "per_nine": 2}),
+        ),
+    )
+    with pytest.raises(GenerationError, match='"tag": "new"'):
+        generate(holes, tagged_new({"a/four_0"}), settings)
+
+
+def test_a_new_minimum_needs_community_holes_included():
+    with pytest.raises(ManifestError, match="needs include"):
+        Settings(
+            constraints=(
+                *standard_rules(),
+                Rule.parse({"rule": "new_min", "per_nine": 2}),
+            )
+        )
 
 
 def test_reports_filters_that_empty_the_pool(real_catalog, real_curation):

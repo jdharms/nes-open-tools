@@ -23,8 +23,8 @@ in this package.
 - The routes are in `server/routes/`, one module per part of the URL space, each with a
   function that takes the app's `templates` and builds the `APIRouter` `create_app`
   includes:
-  - `server/routes/site.py` (`site_router`): `/`, `/rom`, `/rangefinder`, the Markdown
-    pages under `/pages/`, `/favicon.ico` and `/healthz`
+  - `server/routes/site.py` (`site_router`): `/`, `/rom`, `/rangefinder` and its
+    metadata, the Markdown pages under `/pages/`, `/favicon.ico` and `/healthz`
   - `server/routes/seed_pages.py` (`seed_router`): `/generate`, `/mystery` (a seed from
     an uploaded request file, ADR 0016; not found unless `Config.mystery_seeds`) and `/h/<id>`, with its manifest, its IPS
     download and its yardage book
@@ -48,7 +48,8 @@ in this package.
   logs does so under its own name, so a test capturing a route's log names
   `server.routes.<module>`.
 - `server/builder.py`'s `SeedBuilder` is the only thing a route calls to generate, build or
-  finish. It holds the catalog and curation the seed page also reads. The lifespan calls
+  finish. It holds the catalog and curation the seed page also reads, and the author
+  registry (`golf/randomizer/authors.py`) whose names community hole credits show as. The lifespan calls
   its `warm`, which reads the server's ROM and builds what every seed shares (the
   signpost banner), so the first seed after a restart is as quick as the rest; a missing ROM is logged and the site starts anyway, refusing builds. With
   `Config.prewarm_transforms`, the lifespan also runs its `prewarm` in a thread, filling the
@@ -62,7 +63,9 @@ in this package.
   download remembers),
   `server/views.py` (what a page shows, as dataclasses, and the download file name),
   `server/yardage_book.py` (a seed's yardage book as rangefinder metadata;
-  `docs/yardage_book.md`) and `server/ratelimit.py`.
+  `docs/yardage_book.md`), `server/rangefinder.py` (the rangefinder's metadata: the
+  vanilla renders and the community holes, rendered on first ask) and
+  `server/ratelimit.py`.
 - `app.state.clock()` is the time a page that depends on it reads, such as which daily is
   open; `create_app(clock=...)` fixes it in tests. Never call `datetime.now` in a route.
 - With `Config.daily_secret` (`GOLF_DAILY_SECRET`), the lifespan runs the daily rollover
@@ -140,6 +143,9 @@ in this package.
   finish-ABI versions for operations, and loading verifies that the copies agree.
 - `server/users.py` is the only code that writes `users`, and the only place player ids
   are drawn. `seeds.creator_id` holds a `users.id`.
+- `server/author_accounts.py` is the only code that writes `author_accounts`: a
+  community hole author's slug paired with one `users.id`, one to one (ADR 0041).
+  Pairing and unpairing are admin actions, logged through `server/audit.py`.
 - `server/download_settings.py` is the only code that writes `download_settings`, one
   `SavedSettings` record per user, read back as leniently as the cookie.
 - `server/entries.py` is the only code that writes `entries`, and the only place MAC keys
@@ -239,10 +245,13 @@ in this package.
   rows for the ratings health checks (`golf/ratings/health.py`,
   `docs/competitive/ratings_health.md`) at `/admin/health` and each day's at
   `/admin/dailies/{day}/health`, computed on each view.
+  `/admin/authors` lists the author registry and each author's paired account; an
+  account's page pairs it with an author.
   Admin actions write through the owning module: `flag_round`, `unflag_round`,
   `void_round` and `restore_round` in `server/rounds.py`, which take the round's
-  `public_id`. Each takes the admin's `users.id` and logs itself through
-  `server/audit.py`.
+  `public_id`, and `pair_author` and `unpair_author` in `server/author_accounts.py`,
+  which take the author's slug. Each takes the admin's `users.id` and logs itself
+  through `server/audit.py`.
 - Who acted, and a round's history, are read from the audit log, never from a column. A
   round's log rows are keyed by its `public_id`, so its history is one list across a void
   and a restore.

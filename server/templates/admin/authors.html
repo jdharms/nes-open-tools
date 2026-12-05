@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% import "admin/_admin.html" as admin %}
+{% block title %}Authors - Admin{% endblock %}
+{% block content %}
+  {{ admin.nav() }}
+  <h1>Authors</h1>
+  {{ admin.result_notice(result) }}
+  <p>
+    The community hole authors in <code>data/catalog/authors.json</code>, and the site
+    account each is paired with. Pair an author from the account's page.
+  </p>
+  {% if authors|length %}
+    <div class="overflow-auto">
+      <table class="striped">
+        <thead>
+          <tr>
+            <th scope="col">Author</th>
+            <th scope="col">Credited as</th>
+            <th scope="col">Account</th>
+            <th scope="col">Paired</th>
+            <th scope="col"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for slug in authors %}
+            {% set pairing = pairings.get(slug) %}
+            <tr data-author="{{ slug }}"
+                data-paired="{{ 'yes' if pairing else 'no' }}">
+              <td><code>{{ slug }}</code></td>
+              <td>{{ authors.name_for(slug) }}</td>
+              {% if pairing %}
+                <td>
+                  <a href="/admin/users/{{ pairing.user.id }}">{{ pairing.user.display_name }}</a>
+                  <code>{{ pairing.user.discord_id }}</code>
+                </td>
+                <td>{{ pairing.paired_at|timestamp }}</td>
+                <td>
+                  <form method="post" action="/admin/authors/{{ slug }}/unpair">
+                    <button type="submit" class="secondary">Unpair</button>
+                  </form>
+                </td>
+              {% else %}
+                <td>—</td>
+                <td></td>
+                <td></td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p>No authors are registered.</p>
+  {% endif %}
+  {% if orphans %}
+    <h2>Paired authors the registry no longer lists</h2>
+    <ul>
+      {% for pairing in orphans %}
+        <li data-orphan="{{ pairing.author }}">
+          <code>{{ pairing.author }}</code>:
+          <a href="/admin/users/{{ pairing.user.id }}">{{ pairing.user.display_name }}</a>
+          <form method="post" action="/admin/authors/{{ pairing.author }}/unpair">
+            <button type="submit" class="secondary">Unpair</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endblock %}

@@ -29,7 +29,9 @@ Version 1 is written without a suffix, and `nes_uk/01@1` parses to the same id.
   course's are: `georgia_pines/07`. The course is listed in the index (below), which is
   how a tool tells a course owner from an author.
 - **Every other lineage** is `<owner>/<slug>`, where the owner is `community` or one
-  author's name. The entry's `author` field holds the credit either way.
+  author's slug. The entry's `author` field holds the credit either way: `Nintendo` for
+  a vanilla hole, and for a community hole an author slug the registry
+  (`data/catalog/authors.json`) names (ADR 0041).
 - **A change that matters to play is a new version.** This applies to vanilla holes
   too: a corrected extraction of `nes_uk/01` that plays differently is `nes_uk/01@2`.
   Stats group a lineage's versions or split them, so a version is how a change shows in
@@ -69,7 +71,7 @@ The index also lists each community course, by the slug its holes' lineages star
 
 ```json
 "courses": {
-  "georgia_pines": {"name": "Georgia Pines", "author": "<handle>"}
+  "georgia_pines": {"name": "Georgia Pines", "author": "<author slug>"}
 }
 ```
 
@@ -117,7 +119,7 @@ new version is published:
 
 | Field | Default | Meaning |
 |---|---|---|
-| `tags` | none | Labels pool filters match on, and `expert`, below |
+| `tags` | none | Labels pool filters match on, and `expert` and `new`, below |
 | `drawable` | true | False retires the lineage from new seeds |
 | `family` | none | Holes judged to be the same hole |
 | `display_name` | none | Name for the seed page |
@@ -132,6 +134,10 @@ play worse against par than every NES Open hole ([hole_difficulty.md](hole_diffi
 **Expert holes**), a list jdharms's league-mates reviewed. The tag is the record: it was
 set from that list once, and a later re-solve that moves a hole across the line changes
 nothing until a person edits the tag. Like any tag it can also go in `exclude_tags`.
+
+**The `new` tag** marks a recent community hole, which the `new_min` rule asks for on each
+nine. `golf-community new` sets and clears it together with the dated list beside it,
+`data/catalog/new_holes.json` ([community_holes.md](community_holes.md), **New holes**).
 
 **Families** are a person's judgment, never a computed one. Every lineage with the same
 label is in the same family, and a lineage is in at most one. Examples are a vanilla hole

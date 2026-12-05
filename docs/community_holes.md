@@ -32,12 +32,30 @@ course, a new course named like an existing author, and the vanilla owners.
 
 ## Credit
 
-A hole file may name its `author`:
+An author is a slug, listed with the name the site shows for them in the author
+registry, `data/catalog/authors.json` (ADR 0041):
+
+```json
+{
+  "authors": {
+    "c0001": {"name": "concision"},
+    "c0002": {"name": "Pines Fan"}
+  }
+}
+```
+
+Author slugs are numbers in the order authors are added, never a handle: the slug is
+permanent in hole ids, seeds and paths, and a contributor may want to leave a username
+behind, which the name alone carries. `c0000` is reserved, for Nintendo as the original
+author, and a number is never reused.
+
+The name is jdharms' to set and change; changing it changes no catalog entry or seed. A
+hole file may name its `author`, by slug:
 
 ```json
 {
   "hole": 7,
-  "author": "<handle>",
+  "author": "<author slug>",
   "par": 4,
   ...
 }
@@ -45,16 +63,28 @@ A hole file may name its `author`:
 
 It never reaches the ROM, so it changes no content hash. A course's hole is credited to
 its own `author`, or to the course's when it names none; a loose hole must name one.
-Publishing copies the credit into the catalog entry, which is what a seed copies and the
-site shows. A credit changed in a working copy whose content is otherwise the same
-corrects the entry in place, with no new version.
+Publishing refuses a credit the registry does not list, and copies the slug into the
+catalog entry, which is what a seed stores. The site shows the registry's name for it at
+render, or the stored text when the registry has none. A credit changed in a working copy
+whose content is otherwise the same corrects the entry in place, with no new version.
+
+The site pairs an author with the player's account, by hand, on the account's admin page
+(`server/author_accounts.py`); `/admin/authors` lists the registry and each pairing.
+
+## Consent
+
+A contributor agrees to the site's contribution policy before their hole is published,
+and jdharms keeps that record, outside the repository (ADR 0040). Nothing here checks
+for it.
 
 ## Publishing
 
 ```bash
-golf-community course courses/community/georgia_pines georgia_pines --name "Georgia Pines" --author <handle> --dry-run
+golf-community course courses/community/georgia_pines georgia_pines --name "Georgia Pines" --author <author> --dry-run
 golf-community course courses/community/georgia_pines georgia_pines
-golf-community hole courses/community/<handle>/island_green.json <handle>/island_green
+golf-community hole courses/community/<author>/island_green.json <author>/island_green
+golf-curate name <author>/island_green "Island Green"
+golf-community withdraw <author>/island_green
 golf-community check
 ```
 
@@ -76,10 +106,14 @@ they correct its listing in place. It republishes only the holes that changed. C
 records (tags, families) are not written; `golf-curate` sets them.
 
 `check` loads every live community hole from where publishing put it, against its hash,
-and runs the same checks again. `tests/unit/test_catalog.py` runs it on the checked-in
+and runs the same checks again. It also reports a credit the registry does not list, and
+a loose hole drawable now with no curation display name, which the rangefinder lists it
+by; `golf-curate name` sets one. `tests/unit/test_catalog.py` runs it on the checked-in
 index.
 
 ## Start to finish
+
+The `publish-community-holes` skill walks a session through these steps.
 
 Publishing is permanent. Once committed, a hole's id, its file's path and a course's
 listing never change ([catalog.md](catalog.md), guarantee 2). A mistake is mended with a
@@ -87,25 +121,26 @@ new version or a withdrawal, never by editing or removing what was published.
 
 ### A course
 
-1. **Commit the working copy** in `courses/community/<course>/`: `hole_01.json`-
+1. **Register the author** in `data/catalog/authors.json` if they are new.
+2. **Commit the working copy** in `courses/community/<course>/`: `hole_01.json`-
    `hole_18.json`, with its `golf-patch` recipe if it has a build of its own.
-2. **Credit it.** The editor cannot set `author`, so either let `--author` credit every
+3. **Credit it.** The editor cannot set `author`, so either let `--author` credit every
    hole, or add `"author"` by hand to the hole files that need another credit.
-3. **Dry-run** and read the report: the 18 ids, their par and distance and credit, and
+4. **Dry-run** and read the report: the 18 ids, their par and distance and credit, and
    the notes, such as attribute rows dropped below the visible terrain. Those rows are
    never seen, but a build made from the working copy still writes them, so the published
    holes and the course's own build differ there.
 
    ```bash
-   golf-community course courses/community/<course> <course> --name "<Name>" --author <handle> --dry-run
+   golf-community course courses/community/<course> <course> --name "<Name>" --author <author> --dry-run
    ```
 
-4. **Publish**: the same command without `--dry-run`. It writes
+5. **Publish**: the same command without `--dry-run`. It writes
    `data/catalog/community/<course>/01.json`-`18.json` and the index.
-5. **Check and commit together.** `golf-community check`, then `uv run pytest`; commit the
+6. **Check and commit together.** `golf-community check`, then `uv run pytest`; commit the
    18 frozen files and `data/catalog/holes.json` in one commit, since an index naming
    files that are not there fails the tests.
-6. **Release the site.** It reads the catalog from its checkout, so the holes reach it
+7. **Release the site.** It reads the catalog from its checkout, so the holes reach it
    with the next deploy.
 
 To change a hole later, edit its working copy and run `course` again without `--name` or
@@ -114,37 +149,70 @@ To change a hole later, edit its working copy and run `course` again without `--
 
 ### A single hole
 
-1. **Commit the working copy** in `courses/community/<author>/<slug>.json`. The slug is
+1. **Register the author** in `data/catalog/authors.json` if they are new.
+2. **Commit the working copy** in `courses/community/<author>/<slug>.json`. The slug is
    lowercase letters, digits and underscores, and names the hole: `island_green`.
-2. **Credit it.** `hole` takes no `--author`; the file must name its own, added by hand
+3. **Credit it.** `hole` takes no `--author`; the file must name its own, added by hand
    until the editor can set it:
 
    ```json
-   "author": "<handle>",
+   "author": "<author slug>",
    ```
 
-3. **Dry-run** and read the report:
+4. **Dry-run** and read the report:
 
    ```bash
    golf-community hole courses/community/<author>/<slug>.json <author>/<slug> --dry-run
    ```
 
-4. **Publish**: the same command without `--dry-run`. It writes
+5. **Publish**: the same command without `--dry-run`. It writes
    `data/catalog/community/<author>/<slug>.json` and the index.
-5. **Check and commit together**, as for a course: the frozen file and
-   `data/catalog/holes.json` in one commit.
-6. **Release the site.**
+6. **Name it**: `golf-curate name <author>/<slug> "<Name>"`, which the rangefinder and
+   the seed page show.
+7. **Check and commit together**, as for a course: the frozen file,
+   `data/catalog/holes.json` and `data/catalog/curation.json` in one commit.
+8. **Release the site.**
 
 To change it later, edit the working copy and run `hole` again: a changed hole is
 `<author>/<slug>@2`, and a changed credit alone corrects the entry in place.
 
+### Withdrawing
+
+When a contributor asks for a hole to be taken down, `golf-community withdraw
+<owner>/<slug>` marks every version of its lineage withdrawn and bumps the index version.
+No new seed draws it again, and its content cannot be published again; a seed that
+already holds it keeps it (ADR 0040). A new hole is rolled off too, with `golf-community
+new remove`. Commit the index and release the site.
+
+### New holes
+
+The newest community holes are tagged `new` in curation, which the `new_min` rule counts
+(ADR 0042), and listed with the date each was added in `data/catalog/new_holes.json`.
+`golf-community new` changes both together; only community holes can be new:
+
+```bash
+golf-community new list                       # oldest first, with how many of each par
+golf-community new add <owner>/<slug>...      # tag and list them under today's date
+golf-community new remove <owner>/<slug>...   # roll them off
+```
+
+A batch of new holes is usually added new, and jdharms rolls the oldest off by hand as
+batches come in. The guarantee needs at least 2 new holes a nine in the pars a mode
+draws, so `new list` counts them by par before any roll off. `check` reports a tag and
+the list disagreeing, and a new hole that has been withdrawn. Commit `curation.json` and
+`new_holes.json` together.
+
 ### Reaching players
 
 A published hole is drawn only by a seed whose settings `include` `community` (below).
-The site's generate form never asks for it; it includes only `derived`, and only for
-the par 3 mode (`request_from_state` in `server/forms.py`). Until it does, on the site only a
-request file uploaded to the mystery page, where that page is enabled
-(`Config.mystery_seeds`), can ask for community holes.
+The site's generate form includes them by default, beside the par 3 modes' `derived`,
+as a checkbox among the sources, with a switch to ask for at least 2 new holes a nine (ADR 0042,
+`request_from_state` in `server/forms.py`). The daily seed does not include them.
+
+The rangefinder lists each community course under its own group, and each author's loose
+holes, by display name, under another, untransformed and without a stroke index
+(`server/rangefinder.py`). Their images are rendered the first time the rangefinder asks
+for them, so publishing needs no rehydrate.
 
 ## Pools
 

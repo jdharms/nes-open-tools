@@ -6,6 +6,7 @@ import pytest
 
 from golf.formats.hole_data import HoleData
 from golf.randomizer import community as community_module
+from golf.randomizer.authors import AuthorError, Authors
 from golf.randomizer.catalog import (
     COMMUNITY,
     Catalog,
@@ -21,11 +22,17 @@ from golf.randomizer.community import (
     load_course_folder,
     publish_course,
     publish_hole,
+    withdraw_lineage,
 )
+from golf.randomizer.curation import CurationSnapshot, HoleCuration
 from tests.synthetic_holes import synthetic_hole
 
 AUTHOR = "pinesfan"
 LINEAGE = f"{AUTHOR}/island_green"
+#: the registry every test publishes against
+AUTHORS = Authors({AUTHOR: "Pines Fan", "a_friend": "A Friend", "someone_else": "S"})
+#: curation naming the loose hole, which check needs
+NAMED = CurationSnapshot({LINEAGE: HoleCuration(display_name="Island Green")})
 
 
 @pytest.fixture(autouse=True)
@@ -58,14 +65,16 @@ def index(tmp_path):
 
 
 def publish(index, made: HoleData, lineage: str = LINEAGE) -> Catalog:
-    publication = publish_hole(Catalog.load(index), made, lineage, root=index.parent)
+    publication = publish_hole(
+        Catalog.load(index), made, lineage, root=index.parent, authors=AUTHORS
+    )
     publication.write(index)
     return Catalog.load(index)
 
 
 def publish_whole(index, holes, slug="georgia_pines", **listing) -> Catalog:
     publication = publish_course(
-        Catalog.load(index), holes, slug, root=index.parent, **listing
+        Catalog.load(index), holes, slug, root=index.parent, authors=AUTHORS, **listing
     )
     publication.write(index)
     return Catalog.load(index)
@@ -106,6 +115,10 @@ class TestPublishHole:
         with pytest.raises(PublishError, match="names no author"):
             publish(index, hole(author=None))
 
+    def test_an_unregistered_author_is_refused(self, index):
+        with pytest.raises(AuthorError, match="not in the author registry"):
+            publish(index, hole(author="stranger"))
+
     def test_a_changed_hole_is_the_next_version(self, index):
         publish(index, hole())
         changed = hole()
@@ -143,7 +156,7 @@ class TestPublishHole:
 
     def test_a_frozen_copy_is_never_overwritten(self, index):
         publication = publish_hole(
-            Catalog.load(index), hole(), LINEAGE, root=index.parent
+            Catalog.load(index), hole(), LINEAGE, root=index.parent, authors=AUTHORS
         )
         path = publication.path_for(HoleId(LINEAGE))
         path.parent.mkdir(parents=True)
@@ -177,6 +190,16 @@ class TestPublishCourse:
         with pytest.raises(PublishError, match="name and author"):
             publish_whole(index, course_holes(), name="Georgia Pines")
 
+    def test_an_unregistered_course_author_is_refused(self, index):
+        with pytest.raises(AuthorError, match="georgia_pines"):
+            publish_whole(index, course_holes(), name="Georgia Pines", author="x")
+
+    def test_an_unregistered_hole_author_is_refused(self, index):
+        holes = course_holes()
+        holes[7].metadata["author"] = "stranger"
+        with pytest.raises(AuthorError, match="georgia_pines/07"):
+            publish_whole(index, holes, name="Georgia Pines", author=AUTHOR)
+
     def test_a_course_is_holes_1_to_18(self, index):
         holes = course_holes()
         del holes[18]
@@ -188,7 +211,11 @@ class TestPublishCourse:
         holes = course_holes()
         holes[7].terrain[5][5] = 0xA3
         publication = publish_course(
-            Catalog.load(index), holes, "georgia_pines", root=index.parent
+            Catalog.load(index),
+            holes,
+            "georgia_pines",
+            root=index.parent,
+            authors=AUTHORS,
         )
         assert list(publication.files) == [HoleId("georgia_pines/07", 2)]
         assert len(publication.unchanged) == 17
@@ -271,7 +298,27 @@ class TestCheck:
         catalog = publish_whole(
             index, course_holes(), name="Georgia Pines", author=AUTHOR
         )
-        assert check_community(catalog) == []
+        assert check_community(catalog, AUTHORS, CurationSnapshot()) == []
+
+    def test_passes_a_named_loose_hole(self, index):
+        assert check_community(publish(index, hole()), AUTHORS, NAMED) == []
+
+    def test_a_loose_hole_needs_a_display_name(self, index):
+        catalog = publish(index, hole())
+        [problem] = check_community(catalog, AUTHORS, CurationSnapshot())
+        assert "display name" in problem
+
+    def test_a_withdrawn_loose_hole_needs_none(self, index):
+        catalog = withdraw_lineage(publish(index, hole()), LINEAGE)
+        assert check_community(catalog, AUTHORS, CurationSnapshot()) == []
+
+    def test_names_a_credit_the_registry_lacks(self, index):
+        catalog = publish_whole(
+            index, course_holes(), name="Georgia Pines", author=AUTHOR
+        )
+        problems = check_community(catalog, Authors(), CurationSnapshot())
+        assert len(problems) == 19  # the course's listing and its 18 holes
+        assert all("not in the author registry" in problem for problem in problems)
 
     def test_names_an_edited_frozen_copy(self, index):
         catalog = publish(index, hole())
@@ -280,5 +327,60 @@ class TestCheck:
         edited.load(path)
         edited.terrain[5][5] = 0xA3
         edited.save(str(path))
-        [problem] = check_community(catalog)
+        [problem] = check_community(catalog, AUTHORS, NAMED)
         assert "content hash" in problem
+
+
+class TestWithdraw:
+    def test_withdraws_every_version_and_bumps_the_index(self, index):
+        publish(index, hole())
+        changed = hole()
+        changed.terrain[5][5] = 0xA3
+        catalog = publish(index, changed)
+        withdrawn = withdraw_lineage(catalog, LINEAGE)
+        assert withdrawn[LINEAGE].withdrawn
+        assert withdrawn[f"{LINEAGE}@2"].withdrawn
+        assert LINEAGE not in withdrawn.newest()
+        assert withdrawn.version == catalog.version + 1
+
+    def test_the_withdrawn_content_cannot_come_back(self, index):
+        withdraw_lineage(publish(index, hole()), LINEAGE).save(index)
+        with pytest.raises(PublishError, match="identical to"):
+            publish(index, hole())
+
+    def test_refuses_a_lineage_already_withdrawn(self, index):
+        catalog = withdraw_lineage(publish(index, hole()), LINEAGE)
+        with pytest.raises(PublishError, match="already withdrawn"):
+            withdraw_lineage(catalog, LINEAGE)
+
+    @pytest.mark.parametrize("lineage", ["nes_us/01", "nobody/nothing"])
+    def test_refuses_anything_but_a_community_hole(self, lineage):
+        catalog = Catalog.load()
+        with pytest.raises(PublishError):
+            withdraw_lineage(catalog, lineage)
+
+
+class TestAuthors:
+    def test_round_trips(self, tmp_path):
+        path = tmp_path / "authors.json"
+        AUTHORS.save(path)
+        assert Authors.load(path) == AUTHORS
+
+    def test_shows_a_registered_name_and_anyone_else_as_credited(self):
+        assert AUTHORS.name_for(AUTHOR) == "Pines Fan"
+        assert AUTHORS.name_for("Nintendo") == "Nintendo"
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            {},
+            {"authors": []},
+            {"authors": {"Bad Slug": {"name": "X"}}},
+            {"authors": {"nes_us": {"name": "X"}}},
+            {"authors": {"ok": {"name": " "}}},
+            {"authors": {"ok": {"name": "X", "discord": "1"}}},
+        ],
+    )
+    def test_refuses_a_malformed_registry(self, data):
+        with pytest.raises(AuthorError):
+            Authors.from_json(data)

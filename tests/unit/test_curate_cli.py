@@ -127,6 +127,31 @@ def test_family_rename_merges_into_an_existing_family(curation):
     assert set(records(curation)) == {"nes_uk/01", "nes_us/01"}
 
 
+def test_name_sets_a_display_name_beside_the_family(curation):
+    completed = run("--curation", curation, "name", "nes_uk/01", "  The Cliffs ")
+    assert completed.returncode == 0, completed.stderr
+    assert records(curation) == {
+        "nes_uk/01": {"display_name": "The Cliffs", "family": "nes_uk_01"}
+    }
+
+
+def test_name_clear_drops_an_emptied_record(tmp_path):
+    path = tmp_path / "curation.json"
+    path.write_text('{"nes_uk/01": {"display_name": "The Cliffs"}}\n')
+    completed = run("--curation", path, "name", "nes_uk/01", "--clear")
+    assert completed.returncode == 0, completed.stderr
+    assert records(path) == {}
+
+
+@pytest.mark.parametrize(
+    "args", [("nes_uk/01",), ("nes_uk/01", "A", "--clear"), ("nes_uk/01", " ")]
+)
+def test_name_needs_exactly_one_non_blank_name_or_clear(curation, args):
+    completed = run("--curation", curation, "name", *args)
+    assert completed.returncode == 1
+    assert records(curation) == {"nes_uk/01": {"family": "nes_uk_01"}}
+
+
 def test_check_passes_on_a_sound_file(curation):
     assert run("--curation", curation, "family", "set", "nes_uk_01", "jp_japan/01")
     completed = run("--curation", curation, "check")

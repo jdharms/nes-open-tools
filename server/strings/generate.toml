@@ -57,6 +57,18 @@ text = "Sources"
 note = "switch label; allow two versions of the same hole (e.g. a NES Open hole and its Mario Open twin) on one course"
 text = "Allow multiple holes in the same family"
 
+[generate.community.label]
+note = "checkbox label in the sources list, beside the two game titles; include holes players made with the editor in the pool, drawn at the same odds as any other hole; on by default"
+text = "Community Submissions"
+
+[generate.new_min.label]
+note = "switch label, shown only while the community holes source is checked; guarantee at least {per_nine} of the newest community holes on each nine; off by default"
+text = "Guarantee \"new\" holes"
+
+[generate.new_min.help]
+note = "small line under the switch; each nine gets at least {per_nine} of the community holes jdharms has marked new, the most recent submissions, rolled off by hand as more come in; can fail when the new holes can't fill the course's pars"
+text = "Some community holes from the most recent submissions are guaranteed to be present."
+
 [generate.family_repeats.help]
 note = "small line under the switch; off by default; what a repeat looks like"
 text = "Some Mario Open courses are the same or similar to NES Open courses. You probably want to keep this turned off."
@@ -215,6 +227,10 @@ change the requested mode."""
 [generate.error.rate_limited]
 note = "too many seeds from this address in a short time; wait a minute and try again"
 text = "Whoa buddy, slow down a bit.  Maybe grab a drink from the clubhouse before rolling your next seed."
+
+[generate.error.new_pool]
+note = "the new community holes can't give each nine {per_nine} of them for this mode; try turning the guarantee off or another mode"
+text = "For these settings, there are not enough new community holes to fulfill the request.  Turn off the \"new hole\" guarantee and try again."
 
 [generate.error.unavailable]
 note = "the server can't build seeds right now (its own ROM is missing); not the player's fault; try later"

@@ -6,7 +6,7 @@ from starlette.datastructures import FormData
 from golf.core.patches.extended_sram_defaults import BallSpin, SwingSpeed
 from golf.core.patches.sram_defaults import VANILLA_CLUBS, VANILLA_NAME, Club
 from golf.randomizer.build import PlayerOptions
-from golf.randomizer.catalog import JP_ROM, US_ROM
+from golf.randomizer.catalog import COMMUNITY, JP_ROM, US_ROM
 from golf.randomizer.manifest import (
     DEFAULT_MERCY_POINT,
     ClubRules,
@@ -15,6 +15,7 @@ from golf.randomizer.manifest import (
     standard_rules,
 )
 from golf.randomizer.roms import vanilla_rom
+from golf.randomizer.rules import Rule
 from golf.randomizer.wind import DIRECTION_PROFILES, SPEED_PROFILES
 from server.forms import (
     CHANCE_CHOICES,
@@ -26,6 +27,7 @@ from server.forms import (
     INVALID_NAME,
     MODE_CHOICES,
     MUSIC_CHOICES,
+    NEW_MIN_PER_NINE,
     NO_SOURCES,
     REQUIRED_BAG_BANNED,
     REQUIRED_BAG_OVER_MAX,
@@ -68,9 +70,12 @@ def test_the_default_form_submits_the_default_settings():
     settings = settings_from_state(
         FormState.from_form(FormData([*FormState.default().to_pairs()])), SEED
     )
-    assert settings == Settings(prng_seed=SEED)
+    # the form includes community holes, which the settings alone leave out
+    assert settings == Settings(prng_seed=SEED, include=frozenset({COMMUNITY}))
     drawn = settings_from_state(FormState.default())
-    assert drawn.prng_seed and drawn == Settings(prng_seed=drawn.prng_seed)
+    assert drawn.prng_seed and drawn == Settings(
+        prng_seed=drawn.prng_seed, include=frozenset({COMMUNITY})
+    )
 
 
 def test_both_vanilla_sources_are_enabled():
@@ -114,12 +119,18 @@ def test_every_field_reaches_the_settings():
         clubs_max="10",
         banned={"1W", "sw"},
         required_bag={"3W", "5I", "PW"},
+        community=True,
+        new_min=True,
     )
     assert settings == Settings(
         prng_seed=SEED,
         sources=frozenset({US_ROM}),
+        include=frozenset({COMMUNITY}),
         allow_family_repeats=True,
-        constraints=mode_rules("natural_par", 0),
+        constraints=(
+            *mode_rules("natural_par", 0),
+            Rule.parse({"rule": "new_min", "per_nine": NEW_MIN_PER_NINE}),
+        ),
         mirror_chance=25,
         hazard_chance=100,
         wind_speed_profile="storm_passing",
@@ -184,17 +195,38 @@ def test_a_vanilla_course_takes_its_own_rom_and_no_cap():
 
 @pytest.mark.parametrize("mode", ["par_3", "executive"])
 def test_a_short_course_draws_on_derived_holes_too(mode):
-    assert request_from_state(state(mode=mode))["include"] == ["derived"]
+    assert request_from_state(state(mode=mode))["include"] == ["derived", COMMUNITY]
+    unticked = request_from_state(state(mode=mode, community=False))
+    assert unticked["include"] == ["derived"]
 
 
 @pytest.mark.parametrize("mode", ["standard", "natural_par"])
-def test_a_full_course_draws_on_vanilla_holes_only(mode):
-    assert "include" not in request_from_state(state(mode=mode))
+def test_a_full_course_draws_on_no_derived_holes(mode):
+    assert request_from_state(state(mode=mode))["include"] == [COMMUNITY]
+    assert "include" not in request_from_state(state(mode=mode, community=False))
 
 
 def test_a_vanilla_course_draws_on_its_own_holes_only():
-    request = request_from_state(state(mode="vanilla_course", course="nes_us"))
+    request = request_from_state(
+        state(mode="vanilla_course", course="nes_us", new_min=True)
+    )
     assert "include" not in request
+    assert [rule["rule"] for rule in request["constraints"]] == ["vanilla_course"]
+
+
+def test_the_new_minimum_is_read_only_with_community_holes():
+    minimum = {"rule": "new_min", "per_nine": NEW_MIN_PER_NINE}
+    assert minimum in request_from_state(state(new_min=True))["constraints"]
+    without = request_from_state(state(community=False, new_min=True))
+    assert minimum not in without["constraints"]
+    assert minimum not in request_from_state(state())["constraints"]
+
+
+def test_an_unticked_community_switch_is_off():
+    pairs = FormData(
+        [(k, v) for k, v in FormState.default().to_pairs() if k != "community"]
+    )
+    assert not FormState.from_form(pairs).community
 
 
 def test_the_form_sends_a_request_with_nothing_weighted():

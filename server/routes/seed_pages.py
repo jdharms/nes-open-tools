@@ -13,6 +13,7 @@ from golf.randomizer.build import credentials_for
 from golf.randomizer.generate import GenerationError
 from golf.randomizer.manifest import ManifestError
 from golf.randomizer.request import RequestError, check_request, resolve
+from golf.randomizer.rules import NEW_MIN
 from golf.ratings.params import IndexRules
 
 from ..auth import current_user
@@ -62,6 +63,8 @@ DOWNLOAD_SCRIPT_STRINGS = "seed.download.status"
 RATE_LIMITED = "rate_limited"
 UNAVAILABLE = "unavailable"
 POOL_TOO_SMALL = "pool"
+#: the pool cannot give each nine the new holes the form asked for
+NEW_POOL_TOO_SMALL = "new_pool"
 #: a seed kept as a permalink but no longer distributed
 SEED_WITHDRAWN = "seed_withdrawn"
 
@@ -257,8 +260,13 @@ def seed_router(templates: Jinja2Templates, mystery_seeds: bool = False) -> APIR
             log.warning(
                 "generation found no pool: %s", problem, extra={"settings": settings}
             )
-            outcome(request, POOL_TOO_SMALL)
-            return generate_page(request, state, POOL_TOO_SMALL, status_code=400)
+            reason = (
+                NEW_POOL_TOO_SMALL
+                if any(rule.name == NEW_MIN for rule in settings.constraints)
+                else POOL_TOO_SMALL
+            )
+            outcome(request, reason)
+            return generate_page(request, state, reason, status_code=400)
         except BuilderUnavailableError as problem:
             log.error("cannot generate: %s", problem)
             outcome(request, UNAVAILABLE)
@@ -317,6 +325,7 @@ def seed_router(templates: Jinja2Templates, mystery_seeds: bool = False) -> APIR
             row,
             load_seed_holes(request.app.state.db, seed_id),
             seed_builder.curation,
+            seed_builder.authors,
             starting_settings(request, seed_id),
         )
         user = current_user(request)

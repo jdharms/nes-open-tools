@@ -8,8 +8,9 @@ and expands each rule into the few general ones; `golf/randomizer/compose.py` tu
 into a problem for `golf/randomizer/solver.py`, against a pool.
 
 **Public rules** are the ones a seed's settings, and so a request, may hold: one course
-mode and at most one expert cap (ADR 0025). The rest are building blocks the public
-rules expand into, and generation's own family rule.
+mode, at most one expert cap (ADR 0025) and at most one new-hole minimum (ADR 0042).
+The rest are building blocks the public rules expand into, and generation's own family
+rule.
 
 **Rolled rules** (`natural_par`, `executive`) stand for a mix of pars that generation
 draws for each seed, from odds the rule's definition fixes; `roll` turns them into the
@@ -194,6 +195,9 @@ class RuleType:
 
 
 RULES: dict[str, RuleType] = {}
+#: the rule asking for holes tagged new on each nine; only community holes carry the
+#: tag, so it needs them included
+NEW_MIN = "new_min"
 
 
 def _register(name: str, summary: str, *, expand: bool = False, public: bool = False):
@@ -431,6 +435,29 @@ def _expert_cap(data: Mapping) -> list[dict]:
     ]
 
 
+@_register(
+    "new_min",
+    "at least so many holes tagged new on each nine",
+    expand=True,
+    public=True,
+)
+def _new_min(data: Mapping) -> list[dict]:
+    """Only community holes are tagged new, so settings holding it must include them
+    (ADR 0042)."""
+    _fields(data, "new_min", ("per_nine",))
+    per_nine = data["per_nine"]
+    if not _is_int(per_nine) or not 1 <= per_nine <= NINE:
+        raise RuleError(f"new_min per_nine: expected 1-{NINE}, got {per_nine!r}")
+    return [
+        {
+            "rule": "count",
+            "where": {"tag": "new"},
+            "scope": "each_nine",
+            "min": per_nine,
+        }
+    ]
+
+
 @_register("distinct_families", "no two holes of one family", expand=True)
 def _distinct_families(data: Mapping) -> list[dict]:
     _fields(data, "distinct_families", ())
@@ -535,9 +562,10 @@ def parse_rules(data: object, what: str = "constraints") -> tuple[Rule, ...]:
 
 
 def check_public(rules: Sequence[Rule]) -> None:
-    """Refuse rules a seed's settings may not hold (ADR 0025): anything but a mode
-    and an expert cap, a list without exactly one mode, or a vanilla course with a
-    cap, which plays the expert holes its course has."""
+    """Refuse rules a seed's settings may not hold (ADR 0025, ADR 0042): anything but a
+    mode, an expert cap and a new-hole minimum, a list without exactly one mode, more
+    than one cap or minimum, or a vanilla course with either, since it plays its own
+    holes."""
     public = sorted(name for name, kind in RULES.items() if kind.public)
     for rule in rules:
         if not RULES[rule.name].public:
@@ -556,6 +584,10 @@ def check_public(rules: Sequence[Rule]) -> None:
         raise RuleError("the rules hold at most one expert_cap")
     if modes == ["vanilla_course"] and "expert_cap" in names:
         raise RuleError("a vanilla course has its own expert holes and takes no cap")
+    if names.count(NEW_MIN) > 1:
+        raise RuleError(f"the rules hold at most one {NEW_MIN}")
+    if modes == ["vanilla_course"] and NEW_MIN in names:
+        raise RuleError(f"a vanilla course plays its own holes and takes no {NEW_MIN}")
 
 
 def is_rolled(rule: Rule) -> bool:

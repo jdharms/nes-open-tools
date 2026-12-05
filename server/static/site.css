@@ -2,8 +2,9 @@
 
 /* Titles of games, written as <cite> in server/strings.toml: italic by convention, with
    weight and the strongest text color so they stand out in running text without looking
-   like links. */
-cite {
+   like links. The generate form's community source takes the same look beside them. */
+cite,
+.source-title {
   font-style: italic;
   font-weight: 600;
   color: var(--pico-contrast);
@@ -393,6 +394,12 @@ main p.latest-update a:is(:hover, :focus-visible) {
 }
 
 #generate-form:has(#generate-mode option[value="vanilla_course"]:checked) .not-vanilla {
+  display: none;
+}
+
+/* The new holes guarantee is read only with community holes included. Without :has() it
+   always shows, and the server ignores it when they are not. */
+#generate-form:has(#generate-community:not(:checked)) .new-min {
   display: none;
 }
 

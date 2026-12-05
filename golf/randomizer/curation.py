@@ -24,6 +24,9 @@ DEFAULT_CURATION = REPO_ROOT / "data" / "catalog" / "curation.json"
 FAMILY_PATTERN = re.compile(r"[a-z0-9_]+")
 #: the tag on an expert hole, which the `expert_cap` rule counts (docs/catalog.md)
 EXPERT_TAG = "expert"
+#: the tag on a recently published community hole, which the `new_min` rule counts and
+#: `golf-community new` sets and clears with its dated list (ADR 0042)
+NEW_TAG = "new"
 _FIELDS = {"tags", "drawable", "family", "display_name"}
 
 

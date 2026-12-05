@@ -12,6 +12,7 @@ from markupsafe import Markup
 
 from golf.core import jp_rom_utils, rom_utils
 from golf.core.patches.sram_defaults import BAG_SIZE, NAME_LENGTH
+from golf.randomizer.authors import Authors
 from golf.randomizer.build import FINISH_ABI_VERSION
 from golf.randomizer.catalog import JP_ROM, US_ROM
 from golf.randomizer.curation import CurationSnapshot
@@ -30,6 +31,7 @@ from .forms import (
     DRAW_RULE_CHOICES,
     MODE_CHOICES,
     MUSIC_CHOICES,
+    NEW_MIN_PER_NINE,
     RULE_CLUBS,
     DownloadState,
     SavedSettings,
@@ -84,6 +86,8 @@ class GenerateOptions:
     wind_directions: tuple[str, ...]
     club_labels: tuple[str, ...]
     clubs_max: int
+    #: how many community holes a nine gets when the form asks for them
+    new_min_per_nine: int
 
 
 def _course_option(slug: str) -> MusicOption:
@@ -104,6 +108,7 @@ def generate_options() -> GenerateOptions:
         wind_directions=DIRECTION_PROFILES,
         club_labels=tuple(club.label for club in RULE_CLUBS),
         clubs_max=BAG_SIZE,
+        new_min_per_nine=NEW_MIN_PER_NINE,
     )
 
 
@@ -442,9 +447,14 @@ HAZARDS_PREFIX = "hazards"
 
 
 def _hole_view(
-    hole: SeedHole, curation: CurationSnapshot, transforms: tuple[str, ...] = ()
+    hole: SeedHole,
+    curation: CurationSnapshot,
+    authors: Authors,
+    transforms: tuple[str, ...] = (),
 ) -> HoleView:
-    """A hole as the seed stored it. Its display name is the one curation gives it now."""
+    """A hole as the seed stored it. Its display name is the one curation gives it now,
+    and its author the name the registry gives the credit it stored now, or the credit
+    itself (ADR 0041)."""
     rom, course = hole.source_rom, hole.source_course
     return HoleView(
         number=hole.position,
@@ -452,7 +462,7 @@ def _hole_view(
         display_name=curation.for_hole(hole.hole_id).display_name,
         par=hole.par,
         distance=hole.distance,
-        author=hole.author,
+        author=authors.name_for(hole.author),
         rom_title=None if rom is None else vanilla_rom(rom).title,
         course=None
         if rom is None or course is None
@@ -477,6 +487,7 @@ def seed_view(
     row: SeedRow,
     seed_holes: list[SeedHole],
     curation: CurationSnapshot,
+    authors: Authors,
     saved: SavedSettings | None = None,
 ) -> SeedView:
     """What the seed page shows. The download form starts from `saved`, vanilla by default."""
@@ -484,7 +495,7 @@ def seed_view(
     course = manifest.course
     settings = manifest.settings
     holes = tuple(
-        _hole_view(hole, curation, slot.transforms)
+        _hole_view(hole, curation, authors, slot.transforms)
         for hole, slot in zip(seed_holes, course.holes, strict=True)
     )
     theme = TRACKS.get(course.music)

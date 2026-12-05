@@ -9,6 +9,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
+from golf.randomizer.authors import Authors
 from golf.randomizer.catalog import Catalog, HoleStore
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.manifest import SCHEMA
@@ -43,6 +44,7 @@ LISTS = (
     "/admin/rounds",
     "/admin/rounds?flagged=true",
     "/admin/users",
+    "/admin/authors",
     "/admin/voided",
     "/admin/metrics",
     "/admin/activity",
@@ -776,3 +778,71 @@ def test_a_days_health_page_draws_its_plot(fake_builder, monkeypatch):
     assert page.count("<circle") == len(rep.fit.points)
     assert 'class="fitted"' in page
     assert len(re.findall(r"<tr data-player=", page)) == len(rep.players)
+
+
+def user_id(client: TestClient, name: str) -> int:
+    with app_state(client).db.transaction() as conn:
+        return conn.execute(
+            "SELECT id FROM users WHERE discord_id = ?", (f"dev:{name}",)
+        ).fetchone()["id"]
+
+
+def paired_state(listing: str, author: str) -> str | None:
+    """An author's row's `data-paired` on the authors page."""
+    found = re.search(rf'data-author="{author}"\s+data-paired="(\w+)"', listing)
+    return found and found[1]
+
+
+@pytest.fixture
+def authored_builder(tmp_path):
+    return FakeBuilder(
+        Catalog.load(),
+        CurationSnapshot.load(),
+        HoleStore(),
+        tmp_path / "unused.nes",
+        authors=Authors({"pinesfan": "Pines Fan", "other": "Other"}),
+    )
+
+
+def test_an_author_is_paired_from_the_accounts_page_and_listed(authored_builder):
+    with admin_client(authored_builder) as client:
+        sign_in(client, "alice")
+        sign_in(client, "admin")
+        alice = user_id(client, "alice")
+        response = post(client, f"/admin/users/{alice}/pair", author="pinesfan")
+        assert (
+            response.headers["location"] == f"/admin/users/{alice}?result=author_paired"
+        )
+        assert 'data-author="pinesfan"' in client.get(f"/admin/users/{alice}").text
+        listing = client.get("/admin/authors").text
+        assert paired_state(listing, "pinesfan") == "yes"
+        assert paired_state(listing, "other") == "no"
+        assert "pinesfan" in client.get("/admin/activity").text
+
+
+def test_pairing_refuses_an_unregistered_author_and_a_second_partner(authored_builder):
+    with admin_client(authored_builder) as client:
+        sign_in(client, "alice")
+        sign_in(client, "bob")
+        sign_in(client, "admin")
+        alice, bob = user_id(client, "alice"), user_id(client, "bob")
+        refused = post(client, f"/admin/users/{alice}/pair", author="stranger")
+        assert refused.headers["location"].endswith("result=unknown_author")
+        post(client, f"/admin/users/{alice}/pair", author="pinesfan")
+        taken = post(client, f"/admin/users/{bob}/pair", author="pinesfan")
+        assert taken.headers["location"].endswith("result=already_paired")
+        second = post(client, f"/admin/users/{alice}/pair", author="other")
+        assert second.headers["location"].endswith("result=already_paired")
+        assert post(client, "/admin/users/9999/pair", author="other").status_code == 404
+
+
+def test_unpairing_frees_the_author(authored_builder):
+    with admin_client(authored_builder) as client:
+        sign_in(client, "alice")
+        sign_in(client, "admin")
+        post(client, f"/admin/users/{user_id(client, 'alice')}/pair", author="pinesfan")
+        response = post(client, "/admin/authors/pinesfan/unpair")
+        assert response.headers["location"] == "/admin/authors?result=author_unpaired"
+        listing = client.get("/admin/authors").text
+        assert paired_state(listing, "pinesfan") == "no"
+        assert post(client, "/admin/authors/pinesfan/unpair").status_code == 404

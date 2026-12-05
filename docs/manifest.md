@@ -185,8 +185,9 @@ kind, without a tag anyone has to remember (ADR 0023). Tags then narrow what was
 ### Constraints
 
 `constraints` is a list of course rules (`golf/randomizer/rules.py`), each a JSON object
-with a `rule` name and that rule's arguments: exactly one course mode, and at most one
-expert cap, which a vanilla course does not take (ADR 0025). The default is a standard
+with a `rule` name and that rule's arguments: exactly one course mode, at most one
+expert cap and at most one new-hole minimum, neither of which a vanilla course takes
+(ADR 0025, ADR 0042). The default is a standard
 course with a cap of 1, `[{"rule": "standard"}, {"rule": "expert_cap", "per_nine": 1}]`.
 A list without `expert_cap` has no cap. The family rule alone is held to beside them.
 
@@ -198,6 +199,7 @@ A list without `expert_cap` has no cap. The family rule alone is held to beside 
 | `{"rule": "par_3"}` | Eighteen par 3s |
 | `{"rule": "vanilla_course", "course": "jp_uk"}` | A vanilla course's holes, each at its own number |
 | `{"rule": "expert_cap", "per_nine": 1}` | At most so many expert holes on each nine (below) |
+| `{"rule": "new_min", "per_nine": 2}` | At least so many new holes on each nine (below) |
 
 `natural_par` and `executive` are rolled rules: generation draws a mix of pars for each
 seed from odds the rule fixes, and the course is then composed to that mix.
@@ -231,6 +233,15 @@ An expert hole is one curation tags `expert` (`docs/catalog.md`): the 21 Mario O
 that play worse against par than every NES Open hole (`docs/hole_difficulty.md`,
 **Expert holes**). The site's form offers no cap or a cap of 0, 1 or 2 with any mode but
 a vanilla course; the CLI's flags take any cap.
+
+### The new-hole minimum
+
+`{"rule": "new_min", "per_nine": N}` asks for at least N new holes on each nine, N from
+1 to 9 (ADR 0042). A new hole is a recent community hole curation tags `new`
+([community_holes.md](community_holes.md), **New holes**), so settings holding the rule
+must `include` `community`. There is no fallback: when the pool cannot give each nine N
+new holes in the par mix drawn, generation fails. The site's form offers it as a switch
+for 2 a nine, read only while community holes are included.
 
 Predicted strokes over par for a par 72 course from both sources, as the sum of each
 hole's `over_par` in `data/difficulty/holes.json` over 3,000 seeds a cap

@@ -7,7 +7,8 @@ randomizer reads only the copy published here, which is never edited. Publishing
 changed working copy makes the lineage's next version. A community course's holes are
 `<course>/01`-`<course>/18` and are published together from its folder; any other hole is
 published under its author, `<author>/<slug>`. `golf-community` (tools/data/community.py)
-is the CLI on top. See docs/community_holes.md.
+is the CLI on top. Every credit names an author in the registry (`golf.randomizer.authors`,
+ADR 0041). See docs/community_holes.md.
 """
 
 import re
@@ -18,6 +19,7 @@ from pathlib import Path
 from golf.core import rom_utils
 from golf.formats.hole_data import HoleData
 
+from .authors import Authors
 from .catalog import (
     COMMUNITY,
     OWNER_PATTERN,
@@ -32,6 +34,7 @@ from .catalog import (
     content_hash,
     course_lineage,
 )
+from .curation import CurationSnapshot
 from .derive import check_hole, transform_problems, visible
 
 #: where an index keeps its community holes, relative to its own directory
@@ -151,12 +154,13 @@ def _prepare(
 
 
 def publish_hole(
-    catalog: Catalog, hole: HoleData, lineage: str, *, root: Path
+    catalog: Catalog, hole: HoleData, lineage: str, *, root: Path, authors: Authors
 ) -> Publication:
     """Publish one hole under its author, `<author>/<slug>`, or under `community`.
 
-    The credit is the hole's own `author`. `root` is the directory of the index the
-    entry will be written to. Raises PublishError.
+    The credit is the hole's own `author`, which must be in `authors`. `root` is the
+    directory of the index the entry will be written to. Raises PublishError, or
+    AuthorError for an unregistered credit.
     """
     owner = HoleId(lineage).lineage.split("/")[0]
     _check_owner(owner)
@@ -167,6 +171,7 @@ def publish_hole(
     author = hole.metadata.get("author")
     if not author:
         raise PublishError(f"{lineage}: the hole names no author")
+    authors.require(author, lineage)
     prepared = _prepare(catalog, hole, lineage, author, root)
     if prepared.frozen is None and prepared.entry == catalog[prepared.entry.id]:
         raise PublishError(f"the hole is identical to {prepared.entry.id}")
@@ -197,6 +202,7 @@ def publish_course(
     slug: str,
     *,
     root: Path,
+    authors: Authors,
     name: str | None = None,
     author: str | None = None,
 ) -> Publication:
@@ -204,8 +210,9 @@ def publish_course(
 
     A course is listed the first time it is published, which needs its `name` and
     `author`; later they correct its listing in place. A hole is credited to its own
-    `author`, or to the course's. Holes whose working copy matches their newest version
-    are left as they are. Raises PublishError.
+    `author`, or to the course's, and every credit must be in `authors`. Holes whose
+    working copy matches their newest version are left as they are. Raises PublishError,
+    or AuthorError for an unregistered credit.
     """
     _check_owner(slug)
     if slug == COMMUNITY:
@@ -228,6 +235,7 @@ def publish_course(
         course = CommunityCourse(name, author)
     else:
         course = CommunityCourse(name or listed.name, author or listed.author)
+    authors.require(course.author, slug)
     courses = {**catalog.courses, slug: course}
     notes = []
     if listed is None:
@@ -245,6 +253,7 @@ def publish_course(
         lineage = course_lineage(slug, number)
         hole = holes[number]
         credit = hole.metadata.get("author") or course.author
+        authors.require(credit, lineage)
         prepared = _prepare(with_course, hole, lineage, credit, root)
         notes += [f"{lineage}: {note}" for note in prepared.notes]
         entries[prepared.entry.id] = prepared.entry
@@ -268,14 +277,41 @@ def community_entries(catalog: Catalog) -> list[CatalogEntry]:
     return [entry for entry in catalog if entry.kind == COMMUNITY]
 
 
-def check_community(catalog: Catalog) -> list[str]:
+def withdraw_lineage(catalog: Catalog, lineage: str) -> Catalog:
+    """The catalog with every version of a community lineage withdrawn, for a takedown
+    (ADR 0040). No new seed draws it again; a seed that already holds it keeps it. Raises
+    PublishError for a lineage with no community entries or none left to withdraw."""
+    versions = [entry for entry in catalog if entry.id.lineage == lineage]
+    if not versions:
+        raise PublishError(f"{lineage} is not in the catalog")
+    if any(entry.kind != COMMUNITY for entry in versions):
+        raise PublishError(f"{lineage} is not a community hole")
+    live = [entry for entry in versions if not entry.withdrawn]
+    if not live:
+        raise PublishError(f"every version of {lineage} is already withdrawn")
+    entries = dict(catalog.entries)
+    for entry in live:
+        entries[entry.id] = replace(entry, withdrawn=True)
+    return replace(catalog, version=catalog.version + 1, entries=entries)
+
+
+def check_community(
+    catalog: Catalog, authors: Authors, curation: CurationSnapshot
+) -> list[str]:
     """Every problem with the catalog's live community holes.
 
     Each one must load to its content hash from where publishing puts it, and be a hole
-    a seed could be built with, through every transform.
+    a seed could be built with, through every transform. Every credit, a course's
+    included, must be a registered author, and every loose hole drawable now must have a
+    display name in curation, which the rangefinder lists it by.
     """
     store = HoleStore()
-    problems = []
+    problems = [
+        f"course {slug}: {course.author!r} is not in the author registry"
+        for slug, course in sorted(catalog.courses.items())
+        if course.author not in authors
+    ]
+    newest = catalog.newest()
     for entry in community_entries(catalog):
         if not entry.live:
             continue
@@ -285,6 +321,18 @@ def check_community(catalog: Catalog) -> list[str]:
             problems.append(
                 f"{entry.id}: {source.file} is not where publishing puts it, "
                 f"{community_file(entry.id)}"
+            )
+        if entry.author not in authors:
+            problems.append(
+                f"{entry.id}: {entry.author!r} is not in the author registry"
+            )
+        lineage = entry.id.lineage
+        loose = lineage.split("/")[0] not in catalog.courses
+        named = curation.for_hole(entry.id).display_name
+        if loose and newest.get(lineage) == entry and not named:
+            problems.append(
+                f"{entry.id}: a loose hole needs a display name "
+                f"(golf-curate name {lineage} ...)"
             )
         try:
             hole = store.load(entry)

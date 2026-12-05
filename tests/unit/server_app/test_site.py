@@ -2,7 +2,11 @@
 
 import re
 
+from fastapi.testclient import TestClient
+
 from golf.randomizer.roms import VANILLA_ROMS
+from server.app import create_app
+from server.config import Config
 from server.pages import PageCatalog
 from tests.unit.server_app.helpers import UNWRITTEN, app_client
 
@@ -35,7 +39,7 @@ def test_rangefinder_page_embeds_its_assets_and_script_strings(unwritten_client)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
     assert re.search(r'href="/rangefinder"\s+aria-current="page"', response.text)
-    assert 'data-metadata-url="/rangefinder-data/metadata.json"' in response.text
+    assert 'data-metadata-url="/rangefinder/metadata.json"' in response.text
     assert re.search(
         r'src="/static/rangefinder/app\.js\?v=[0-9a-f]{12}"', response.text
     )
@@ -49,6 +53,25 @@ def test_rangefinder_generated_assets_are_served(client, rangefinder_assets):
     assert metadata.json()["courses"]["japan"]["holes"][0]["width"] == 176
     assert image.status_code == 200
     assert image.headers["content-type"] == "image/png"
+
+
+def test_the_rangefinder_metadata_serves_the_renders_by_absolute_path(
+    client, rangefinder_assets
+):
+    response = client.get("/rangefinder/metadata.json")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+    hole = response.json()["courses"]["japan"]["holes"][0]
+    assert hole["image"] == "/rangefinder-data/images/japan/hole_01.png"
+    assert client.get(hole["image"]).status_code == 200
+
+
+def test_the_rangefinder_metadata_has_no_courses_without_renders(tmp_path):
+    config = Config(database=":memory:", rangefinder_dir=tmp_path)
+    with TestClient(create_app(config)) as client:
+        response = client.get("/rangefinder/metadata.json")
+        assert response.status_code == 200
+        assert response.json() == {"courses": {}}
 
 
 def write_content_page(

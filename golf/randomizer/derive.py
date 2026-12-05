@@ -20,6 +20,7 @@ from golf.formats.hole_check import (
 from golf.formats.hole_data import HoleData
 
 from . import delta as hole_delta
+from .authors import Authors
 from .catalog import (
     COMMUNITY,
     DERIVED,
@@ -201,6 +202,7 @@ def derive(
     author: str,
     *,
     root: Path,
+    authors: Authors,
     tags: frozenset[str] | None = None,
     family: str | None = None,
     allow_large: bool = False,
@@ -211,7 +213,7 @@ def derive(
     `family` default to `short` for a hole of lower par than its base and to the base's
     family, which is created, named after the base, when the base has none. A new
     version of an existing lineage keeps the lineage's curation unless they are given.
-    Raises DeriveError.
+    `author` must be in `authors` (ADR 0041). Raises DeriveError, or AuthorError.
     """
     base = catalog[base_id]
     if base.kind != VANILLA:
@@ -224,8 +226,7 @@ def derive(
             f"{lineage}: {owner} names a vanilla course; publish under an author, "
             f"or under {COMMUNITY}"
         )
-    if not author:
-        raise DeriveError("a derived hole needs an author")
+    authors.require(author, lineage)
     hole_id = HoleId(lineage, _next_version(catalog, lineage, base))
 
     published, notes = visible(edited)

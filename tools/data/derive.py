@@ -20,6 +20,7 @@ from pathlib import Path
 
 from golf.formats.hole_data import HoleData
 from golf.randomizer import delta as hole_delta
+from golf.randomizer.authors import DEFAULT_AUTHORS, Authors
 from golf.randomizer.catalog import (
     DEFAULT_COURSES,
     DEFAULT_INDEX,
@@ -42,8 +43,8 @@ EXAMPLES = """
 examples:
   cp courses/us/hole_12.json courses/scratch/us_12_forward3.json
   golf-editor courses/scratch/us_12_forward3.json
-  golf-derive new nes_us/12 courses/scratch/us_12_forward3.json community/nes_us_12_forward3 --author jdharms --dry-run
-  golf-derive new nes_us/12 courses/scratch/us_12_forward3.json community/nes_us_12_forward3 --author jdharms
+  golf-derive new nes_us/12 courses/scratch/us_12_forward3.json community/nes_us_12_forward3 --author c0001 --dry-run
+  golf-derive new nes_us/12 courses/scratch/us_12_forward3.json community/nes_us_12_forward3 --author c0001
   golf-derive show community/nes_us_12_forward3
   golf-derive export community/nes_us_12_forward3 -o courses/scratch/us_12_forward3.json
   golf-derive check
@@ -107,6 +108,7 @@ def cmd_new(args: argparse.Namespace) -> int:
         args.lineage,
         args.author,
         root=args.catalog.parent,
+        authors=Authors.load(args.authors),
         tags=None if args.tags is None else frozenset(comma_list(args.tags)),
         family=args.family,
         allow_large=args.allow_large,
@@ -193,6 +195,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--curation", type=Path, default=DEFAULT_CURATION, help="curation file"
     )
     parser.add_argument(
+        "--authors", type=Path, default=DEFAULT_AUTHORS, help="author registry"
+    )
+    parser.add_argument(
         "--holes",
         type=Path,
         default=DEFAULT_COURSES,
@@ -210,7 +215,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="the lineage to publish under, <owner>/<slug>, e.g. "
         "community/nes_us_12_forward3; an existing one gets its next version",
     )
-    new.add_argument("--author", required=True, help="who the hole is credited to")
+    new.add_argument(
+        "--author",
+        required=True,
+        help="the author slug credited, from the author registry",
+    )
     new.add_argument(
         "--tags",
         help="comma-separated curation tags, or '' for none (default: 'short' when "

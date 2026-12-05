@@ -185,6 +185,31 @@ def test_a_pool_that_cannot_fill_the_course_is_refused(catalog, curation, tmp_pa
         assert seed_count(test_client) == 0
 
 
+def test_a_new_minimum_the_pool_cannot_meet_has_its_own_notice(
+    catalog, curation, tmp_path
+):
+    # the checked-in catalog holds no community holes, so no nine can have two
+    builder = FakeBuilder(catalog, curation, HoleStore(), tmp_path / "x.nes")
+    with app_client(strings=UNWRITTEN, builder=builder) as test_client:
+        form = FormState.default()
+        form.new_min = True
+        response = post_generate(test_client, form)
+        assert response.status_code == 400
+        assert "generate.error.new_pool per_nine=2" in response.text
+        assert seed_count(test_client) == 0
+
+
+def test_community_holes_are_a_source_and_the_minimum_follows_them(client):
+    page = client.get("/generate").text
+    community = page.index('id="generate-community"')
+    sources = page.rindex("<fieldset", 0, community)
+    assert page.index('name="sources"', sources) < community
+    assert page.index("</fieldset>", sources) > community
+    assert 'role="switch"' not in page[page.rindex("<input", 0, community) : community]
+    minimum = page.index('name="new_min"')
+    assert page.rindex("new-min", 0, minimum) > community
+
+
 def test_generating_is_rate_limited_per_client(fake_builder):
     with app_client(
         strings=UNWRITTEN, builder=fake_builder, rate_limiter=RateLimiter(1, 3600)

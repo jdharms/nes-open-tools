@@ -61,7 +61,7 @@ uv run python $H compare courses/scratch/nes_uk_18_forward3.json nes_uk/18
 4. **Dry run.** Show jdharms the report:
    ```bash
    uv run golf-derive new <base> <file> community/<base_with_underscores>_forward3 \
-     --author jdharms --dry-run
+     --author c0001 --dry-run
    ```
    It checks the hole could be built, takes the delta, rebuilds the hole from it, runs
    every transform, and warns over 35% of the shared terrain rewritten (refuses over 60%
@@ -83,8 +83,9 @@ uv run python $H compare courses/scratch/nes_uk_18_forward3.json nes_uk/18
   of the hole being out of sight; don't offer to tidy it.
 - **Handicaps don't matter** for now; the base's carries over. They will come from
   production stats later.
-- **Lineages** are `community/<base>_forward3`, author `jdharms`. A second par 3 from
-  the same base (two tee spots on one hole) needs a slug of its own; ask jdharms what.
+- **Lineages** are `community/<base>_forward3`, author `c0001`, jdharms's slug in the
+  author registry (shown as concision). A second par 3 from the same base (two tee spots on one hole)
+  needs a slug of its own; ask jdharms what.
 - **jdharms picks the tee spot.** For a par 4, the spot is usually where the drive
   lands: the approach the par 4 yields, not a tee moved up the line. Offer the map's
   options and how each plays; don't choose.

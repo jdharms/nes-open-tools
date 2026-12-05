@@ -516,4 +516,14 @@ MIGRATIONS: list[str] = [
         WHERE d.withdrawn_at IS NULL
       );
     """,
+    # 16: community hole authors paired with site accounts (ADR 0041). An author is the
+    # slug a catalog entry credits (data/catalog/authors.json); one account per author
+    # and one author per account. Written only by server/author_accounts.py.
+    """
+    CREATE TABLE author_accounts (
+        author TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
+        paired_at TEXT NOT NULL
+    ) WITHOUT ROWID;
+    """,
 ]

@@ -9,6 +9,7 @@ from server.migrations import APPLICATION_ID, MIGRATIONS
 
 SCHEMA_TABLES = {
     "admin_actions",
+    "author_accounts",
     "daily_card_holes",
     "daily_cards",
     "daily_matches",

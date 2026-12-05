@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from golf.randomizer.authors import Authors
 from golf.randomizer.catalog import (
     DEFAULT_INDEX,
     JP_ROM,
@@ -22,6 +23,7 @@ from golf.randomizer.catalog import (
     sync_vanilla,
 )
 from golf.randomizer.community import check_community
+from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.rehydrate import check_rehydrated
 from tests.catalog_counts import holes_from
 from tests.synthetic_holes import synthetic_hole, write_courses
@@ -261,4 +263,7 @@ class TestCheckedInIndex:
         assert checked == holes_from(catalog, JP_ROM)
 
     def test_every_community_hole_is_where_it_was_published_and_builds(self):
-        assert check_community(Catalog.load()) == []
+        assert (
+            check_community(Catalog.load(), Authors.load(), CurationSnapshot.load())
+            == []
+        )

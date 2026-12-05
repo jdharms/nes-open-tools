@@ -37,6 +37,8 @@ A toolset for reverse engineering, editing and patching the NES Open Tournament 
   - `nes-open-golf-label-conventions` - naming rules for the `.mlb` label file.
   - `derive-par-3` - making a par 3 from a vanilla hole's forward tee with jdharms:
     mapping tee spots by yardage, checking the edit, and publishing with `golf-derive`.
+  - `publish-community-holes` - walking jdharms through publishing community holes
+    dropped into `courses/community/`, from consent to pairing the author's account.
 
 ## Repository Layout
 

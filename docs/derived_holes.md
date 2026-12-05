@@ -118,8 +118,8 @@ overlap.
 ```bash
 cp courses/us/hole_12.json courses/scratch/us_12_forward3.json
 golf-editor courses/scratch/us_12_forward3.json
-golf-derive new nes_us/12 courses/scratch/us_12_forward3.json community/nes_us_12_forward3 --author jdharms --dry-run
-golf-derive new nes_us/12 courses/scratch/us_12_forward3.json community/nes_us_12_forward3 --author jdharms
+golf-derive new nes_us/12 courses/scratch/us_12_forward3.json community/nes_us_12_forward3 --author c0001 --dry-run
+golf-derive new nes_us/12 courses/scratch/us_12_forward3.json community/nes_us_12_forward3 --author c0001
 ```
 
 Everything under `courses/` is ignored by git, so an edited copy of a vanilla hole can
@@ -158,12 +158,12 @@ no longer draws the course it drew before.
 
 | Command | Does |
 |---|---|
-| `new <base> <hole.json> <lineage> --author A` | Publish, as version 1 or the lineage's next version. `--dry-run` reports without writing |
+| `new <base> <hole.json> <lineage> --author A` | Publish, as version 1 or the lineage's next version. `A` is an author slug the registry lists (`data/catalog/authors.json`, ADR 0041). `--dry-run` reports without writing |
 | `export <id> -o <hole.json>` | Write a derived hole out as a hole file, to edit toward its next version |
 | `show <id> [--delta]` | Its base, its metadata changes and how many cells each grid changes |
 | `check` | Every derived hole builds to its hash, holds only cells that differ, and takes every transform |
 
-`--catalog`, `--curation` and `--holes` point at an index, curation file or hole store
+`--catalog`, `--curation`, `--authors` and `--holes` point at an index, curation file, author registry or hole store
 other than the checked-in ones; deltas are read and written beside the index given.
 
 ## Drawing them
