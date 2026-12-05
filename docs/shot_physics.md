@@ -80,7 +80,7 @@ each is a fraction of 256:
    Clubs 0-3 read the wood columns.
 4. **Swing speed**: `SwingSpeedMult`, 84%, 89% or 93% for slow, medium and fast.
 
-The launch angle is `ClubLoftIndexTable[club]` plus the hi/lo step. `$ACFA` holds each
+The launch angle is `ClubLoftIndexTable[club]` plus the hi/lo step. `$ACFA` `ClubHiLoStepTable` holds each
 club's step: 1 for the woods up to 4 for the wedges, 0 for the putter. Holding Down adds the
 step (a higher launch) and holding Up subtracts it. sin(angle) × power is the vertical
 speed and cos(angle) × power the ground speed. The ground speed is then split along the aim
@@ -97,10 +97,54 @@ air it gives lift; on the ground it brakes the roll until it is spent. Despite t
 side it stopped on is `AimDeviationDir`. Only the air frames use it, and first contact
 clears it.
 
-`PenaltyAccumulator` (`$D3`) collects 6 for a power stop of `$0A` or more, 3 for BACK 1 or
-BACK 2, half the rough depth, or 2 in sand. `PenaltyMultiplierTable` turns the total into a
-friction value for the first bounce, used when the shot has backspin (see below). TOP 1 and
-TOP 2 do nothing ([topspin.md](topspin.md)).
+`PenaltyAccumulator` (`$D3`) collects 6 for a power stop of `$0A` or more (a swing of
+about 90% power or less), 3 for BACK 1 or BACK 2, half the rough depth, or 2 in sand.
+`RoughDepth` is 0 or 1, so the rough adds nothing. `PenaltyMultiplierTable` (`$B8C1`) turns
+the total into a friction value, which replaces `$D3` and is read only on the ball's first
+ground contact (see the lie table under **On the ground**):
+
+| Launch | Total | Friction value |
+|---|---|---|
+| Plain | 0 | `$50` (80) |
+| Sand | 2 | `$20` (32) |
+| BACK 1/2 | 3 | `$B0` (176) |
+| BACK 1/2 from sand | 5 | `$48` (72) |
+| Power stop `$0A`+ | 6 | `$30` (48) |
+| Power stop `$0A`+ from sand | 8 | `$08` (8) |
+| Power stop `$0A`+ and BACK 1/2 | 9 | `$60` (96) |
+| Power stop `$0A`+ and BACK 1/2 from sand | 11 | `$20` (32) |
+
+A first landing on the green adds `$20` to the value unless the shot is low, a first landing
+in the rough adds `$40`, and a first landing on the tee or fairway uses the value alone, only
+for BACK 1 or BACK 2 and not low. No other landing reads it. Despite the name, a weak swing
+lowers the value: on the green or in the rough the ball grabs less on its first bounce and
+rolls on further, and it takes away most of what BACK 1 and BACK 2 add. TOP 1 and TOP 2 do
+nothing ([topspin.md](topspin.md)).
+
+### Twin power stops
+
+Because every scaling keeps only the high byte, two neighboring power stops can end at the
+same power and play the same shot. The club factor is the only club-specific number in the
+power from a tee or fairway; in rough or sand the wood or iron penalty column is a second.
+The club multiply never merges two stops, since `TimingPowerCurve` steps by at least 2 and
+every club factor is over 128/256. The swing speed multiply does: 215, 228 and 238 out of
+256 map 256 inputs onto fewer outputs, so 41, 28 and 18 pairs of neighboring inputs share
+an output. A twin is a club whose factor lands two stops on one of those pairs.
+
+On the US ROM, from a tee or fairway, there are 14 twins, all within the top 15 stops:
+
+| Speed | Twin stops |
+|---|---|
+| Slow | 2W 2/3, 2I 3/4, 6I 0/1, 7I 5/6, 8I 1/2 and 13/14, PW 4/5, SW 4/5 |
+| Medium | 1I 2/3, 5I 5/6, PW 7/8, SW 7/8 |
+| Fast | 1I 0/1, 9I 0/1 |
+
+The 1I at fast, for example: stops 0 and 1 are 220 and 218 after the 4 is taken off, 171
+and 170 after the club's 200/256, and 158 for both after 238/256. Twins cluster at the top
+because the curve is flattest there: it steps by 2 from stop 0 to 7, then 3, 4 and 5. Only
+8I slow 13/14 merges a step of 3, and nothing past stop 14 merges. None of these pairs
+straddles stop `$0A`, where `PenaltyAccumulator` adds 6, so each plays identically. The 1W
+has none; its stop 0 with center accuracy is a perfect drive in any case.
 
 ## Every frame
 
