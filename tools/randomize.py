@@ -45,6 +45,7 @@ from golf.randomizer.generate import (
 )
 from golf.randomizer.manifest import (
     DEFAULT_EXPERTS_PER_NINE,
+    DEFAULT_SOURCES,
     EXPERT_CAP,
     INCLUDABLE,
     SOURCES,
@@ -393,11 +394,13 @@ def add_settings_arguments(gen: argparse.ArgumentParser) -> None:
         help="the vanilla course of --mode vanilla_course, such as nes_us or jp_uk",
     )
     gen.add_argument(
-        "--sources", help=f"comma-separated source ROMs (default: {','.join(SOURCES)})"
+        "--sources",
+        help=f"comma-separated sources of holes, from {', '.join(SOURCES)} "
+        f"(default: {','.join(DEFAULT_SOURCES)})",
     )
     gen.add_argument(
         "--include",
-        help="comma-separated kinds of hole to add to the pool beside the vanilla "
+        help="comma-separated kinds of hole to add to the pool beside the original "
         f"ones: {', '.join(INCLUDABLE)} (default: none)",
     )
     gen.add_argument(

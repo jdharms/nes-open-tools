@@ -61,9 +61,12 @@ A source is one of three things, and it gives the hole its **kind**:
 | `derived` | `{"base": "<id>", "delta": "<path>"}` | The base, a vanilla hole, with a checked-in delta applied ([derived_holes.md](derived_holes.md)) |
 | `community` | `{"file": "<path>"}` | A frozen hole file under `community/` beside the index ([community_holes.md](community_holes.md)) |
 
-Only vanilla holes are in every pool. A seed's settings ask for the other kinds by name
-([manifest.md](manifest.md), `include`), so adding a hole to the index puts it in no pool
-that did not ask for its kind (ADR 0023).
+A hole also has a **pool source**, which a seed's settings choose it by
+([manifest.md](manifest.md), `sources`; ADR 0044): the ROM a vanilla hole is dumped from,
+`community` for a community hole, and its base's for a derived hole
+(`CatalogEntry.pool_source`). Derived holes are in a pool only when its settings ask for
+them by kind (`include`), so adding one to the index puts it in no pool that did not ask
+for derived holes. A community hole is in a pool whose sources name `community`.
 
 Par and distance are copies for the pool builder and the seed page; the hash covers them.
 

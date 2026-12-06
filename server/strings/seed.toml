@@ -440,8 +440,12 @@ note = "mode row value; one cartridge course as it is; {course} its name, {rom} 
 text = "Vanilla"
 
 [seed.details.sources]
-note = "settings row label; ROMs the holes were drawn from (ROM titles follow)"
+note = "settings row label; where the holes were drawn from (ROM titles follow, and the community entry when chosen)"
 text = "Hole Sources Enabled"
+
+[seed.details.source_community]
+note = "settings row value under the ROM titles; community holes were among the sources"
+text = "Community Submissions"
 
 [seed.details.family_repeats]
 note = "settings row label; whether two versions of the same hole could share the course"

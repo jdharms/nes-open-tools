@@ -12,6 +12,10 @@ a derived hole is a vanilla hole with a delta applied (`golf.randomizer.delta`,
 docs/derived_holes.md), and a community hole is a frozen hole file beside the index
 (`golf.randomizer.community`, ADR 0027). A community course owns the lineages
 `<course>/01`-`<course>/18`; every other owner is an author.
+
+A seed's settings choose holes by a second property, the hole's pool source (ADR 0044):
+the ROM a vanilla hole is dumped from, `community` for a community hole, and its base's
+for a derived hole.
 """
 
 import hashlib
@@ -37,8 +41,8 @@ VANILLA_AUTHOR = "Nintendo"
 VANILLA = "vanilla"
 DERIVED = "derived"
 COMMUNITY = "community"
-#: what a hole can be, by its source. Only vanilla holes are in every pool; a seed's
-#: settings ask for the others by kind (ADR 0023)
+#: what a hole can be, by how the catalog stores it. A derived hole is in a pool only
+#: when the seed's settings include its kind (ADR 0044)
 KINDS = (VANILLA, DERIVED, COMMUNITY)
 
 _SEGMENT = r"[a-z0-9_]+"
@@ -227,6 +231,13 @@ class CatalogEntry:
         if isinstance(source, DerivedSource):
             return source.base.rom
         return source.rom if isinstance(source, RomSource) else None
+
+    @property
+    def pool_source(self) -> str:
+        """The source a seed's settings choose the hole by (ADR 0044): the ROM its data
+        comes from, or `COMMUNITY` when it comes from no ROM."""
+        rom = self.rom
+        return COMMUNITY if rom is None else rom
 
     @property
     def live(self) -> bool:

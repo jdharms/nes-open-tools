@@ -17,7 +17,7 @@ With the hole list trimmed to one of its 18 slots:
 
 ```json
 {
-  "schema": 7,
+  "schema": 8,
   "generator_version": 6,
   "build_version": 9,
   "finish_abi_version": 2,
@@ -116,7 +116,8 @@ strictly, and a stored seed's is read tolerantly (**Reading stored manifests**, 
 | 5 | 6 | 2 | `settings` gains `constraints`, the course's mode and expert cap, and loses `par` and `draw_rule`; it gains `mirror_chance` and `hazard_chance`, and the manifest gains `request` (ADR 0016, ADR 0025). The unfinished buildchain is unchanged. |
 | 5 | 7 | 2 | The unfinished stack adds `swing_speed_hud`, which shows the swing speed (S/M/F) beside the club on the swing view HUD (`docs/swing_speed_hud.md`). |
 | 6 | 8 | 2 | `course` gains `dress_color` and `signpost_color`, which the unfinished stack's new `peach_dress` and `signpost_color` steps write. The stack also adds `course_intro_sky`, Mario Open's sky over the course name on the course intro scene, in every seed (ADR 0019). |
-| 7 | 9 | 2 | `course` gains `roof_color`, which the unfinished stack's new `clubhouse_roof` step writes, with a fix for one roof tile drawn in the wrong subpalette (`docs/cutscene_sprites.md`). The stack also adds `hud_course_abbrev`, which shows RC (Random Course) in place of the course's two letters on the in-game HUD (`docs/hud_course_abbrev.md`). This is the current schema and unfinished buildchain. |
+| 7 | 9 | 2 | `course` gains `roof_color`, which the unfinished stack's new `clubhouse_roof` step writes, with a fix for one roof tile drawn in the wrong subpalette (`docs/cutscene_sprites.md`). The stack also adds `hud_course_abbrev`, which shows RC (Random Course) in place of the course's two letters on the in-game HUD (`docs/hud_course_abbrev.md`). Schema 7 is the last whose `include` may name `community`. |
+| 8 | 9 | 2 | `settings`' `sources` may name `community`, and its `include` names only `derived`: community holes are a source beside the two ROMs (ADR 0044). The unfinished buildchain is unchanged. This is the current schema and unfinished buildchain. |
 
 Every stored seed of these schemas is read as described below, and finishes through the
 ABI its row names. None is rebuilt.
@@ -134,6 +135,8 @@ for what the seed's pages and its finisher need (ADR 0024):
   or `finish_abi_version` is 1, as in schema 1. No `draw_rule` is `uniform` and no wind
   profile is `vanilla`, as in schemas 1 and 2, whose holes take the anchors their wind
   seeds deal: the wind those ROMs play. No `include` is none, as in schemas 1 to 3.
+- A schema 4 to 7 seed whose `include` names `community` reads with `community` among
+  its `sources` instead, as schema 8 says it (ADR 0044). Its pool held the same holes.
 - Schema 5's `constraints` stand in for the `par` and `draw_rule` of schemas 1 to 4, and
   are kept as issued. The draw rule a seed's page shows is the lowest `expert_cap` among
   them, or `uniform` without one. Its mode is the rule among them that is not the expert
@@ -154,8 +157,8 @@ artifact of an existing seed is rewritten by a schema update.
 | Field | Default | Meaning |
 |---|---|---|
 | `prng_seed` | drawn | The string every random choice comes from |
-| `sources` | both ROMs | Which vanilla ROMs' holes the pool draws from |
-| `include` | none | Kinds of hole added to the pool beside the vanilla ones: `derived`, `community` |
+| `sources` | both ROMs | Where the pool's holes come from: `nes_open_us`, `mario_open_jp` and `community`, at least one |
+| `include` | none | Kinds of hole added to the pool beside the original ones: `derived` |
 | `exclude_tags` | none | Curation tags that keep a hole out of the pool |
 | `allow_family_repeats` | false | Whether two holes of one family may share the course |
 | `constraints` | standard, cap 1 | The course's mode and expert cap, below |
@@ -170,17 +173,22 @@ artifact of an existing seed is rewritten by a schema update.
 Generation draws a `prng_seed` of 16 hex characters when the settings have none, and
 records it. The site's form offers neither the PRNG seed, the mercy point, included kinds
 nor excluded tags, so a seed from it has a drawn seed, the default mercy point, no
-excluded tags, and vanilla holes only, or vanilla and derived ones for a par 3 or
+excluded tags, and original holes only, or original and derived ones for a par 3 or
 executive course (ADR 0028);
 the CLI sets all four, and a request file every one but the mercy point. The form's transform chances are 0, 25, 50, 75
 and 100; a request may give any whole percent.
 
-`include` adds to the pool where `exclude_tags` takes away. A hole's kind is read from its
-catalog source (`docs/catalog.md`): a vanilla hole is always in the pool, and a derived
-hole ([derived_holes.md](derived_holes.md)) or a community hole only when its kind is
-included. A new hole in the catalog is therefore in no pool that did not ask for its
-kind, without a tag anyone has to remember (ADR 0023). Tags then narrow what was added:
-`--include derived --exclude-tags short` draws derived holes other than the short ones.
+A hole has a source and a kind, both read from how the catalog stores it
+([catalog.md](catalog.md)), and the settings choose each apart (ADR 0044). Its source is
+the ROM a vanilla hole is dumped from, `community` for a community hole, and its base's
+for a derived hole; a hole is in the pool only when its source is among the `sources`.
+The site and `Settings()` leave `community` out of the default `sources`; the generate
+form checks it. `include` adds derived holes ([derived_holes.md](derived_holes.md)) where
+`exclude_tags` takes away: original holes are always in the pool, and a derived hole
+only when `include` names `derived`. A new derived hole in the catalog is therefore in no
+pool that did not ask for derived holes, without a tag anyone has to remember. Tags then
+narrow what was added: `--include derived --exclude-tags short` draws derived holes
+other than the short ones. `include` refuses `community`, which is a source.
 
 ### Constraints
 
@@ -239,9 +247,9 @@ a vanilla course; the CLI's flags take any cap.
 `{"rule": "new_min", "per_nine": N}` asks for at least N new holes on each nine, N from
 1 to 9 (ADR 0042). A new hole is a recent community hole curation tags `new`
 ([community_holes.md](community_holes.md), **New holes**), so settings holding the rule
-must `include` `community`. There is no fallback: when the pool cannot give each nine N
-new holes in the par mix drawn, generation fails. The site's form offers it as a switch
-for 2 a nine, read only while community holes are included.
+must have `community` among their `sources`. There is no fallback: when the pool cannot
+give each nine N new holes in the par mix drawn, generation fails. The site's form offers
+it as a switch for 2 a nine, read only while community holes are a checked source.
 
 Predicted strokes over par for a par 72 course from both sources, as the sum of each
 hole's `over_par` in `data/difficulty/holes.json` over 3,000 seeds a cap
@@ -403,10 +411,9 @@ given beside the settings it resolved to.
 `generate(catalog, curation, settings, request)`:
 
 1. **PRNG seed.** The settings' seed, or a fresh one.
-2. **Pool.** Each lineage's newest version that is not withdrawn, is drawable, is vanilla
-   or of an included kind, comes from one of the `sources` and has no excluded tag. A
-   derived hole comes from its base's ROM; a community hole comes from none and needs
-   none. Holes sharing a curation family form one family; every other hole is a
+2. **Pool.** Each lineage's newest version that is not withdrawn, is drawable, comes
+   from one of the `sources`, is original or of an included kind, and has no excluded
+   tag. A derived hole comes from its base's source. Holes sharing a curation family form one family; every other hole is a
    family of its own, as is every hole when `allow_family_repeats` is on.
 3. **Rules.** `course_rules(settings, rng)`: the settings' `constraints`, each rolled
    rule rolled from the `par_mix` stream; then `distinct_families`, no two holes of one

@@ -65,9 +65,9 @@ def test_every_generate_flag_lands_in_the_settings(tmp_path):
         "--mode",
         "natural_par",
         "--sources",
-        US_ROM,
+        f"{US_ROM},community",
         "--include",
-        "derived,community",
+        "derived",
         "--exclude-tags",
         "long,scenic",
         "--allow-family-repeats",
@@ -96,8 +96,8 @@ def test_every_generate_flag_lands_in_the_settings(tmp_path):
     settings = load(path).settings
     assert settings == Settings(
         prng_seed="flags",
-        sources=frozenset({US_ROM}),
-        include=frozenset({"derived", "community"}),
+        sources=frozenset({US_ROM, "community"}),
+        include=frozenset({"derived"}),
         exclude_tags=frozenset({"long", "scenic"}),
         allow_family_repeats=True,
         constraints=mode_rules("natural_par", 2),

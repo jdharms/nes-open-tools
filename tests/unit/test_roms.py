@@ -6,14 +6,14 @@ from pathlib import Path
 import pytest
 
 from golf.randomizer.catalog import JP_ROM, US_ROM
-from golf.randomizer.manifest import SOURCES
+from golf.randomizer.manifest import ROMS
 from golf.randomizer.roms import VANILLA_ROMS, vanilla_rom
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_the_roms_are_the_manifest_sources_in_order():
-    assert tuple(rom.id for rom in VANILLA_ROMS) == SOURCES
+def test_the_roms_are_the_manifest_roms_in_order():
+    assert tuple(rom.id for rom in VANILLA_ROMS) == ROMS
 
 
 def test_hashes_are_lowercase_sha1_hex():

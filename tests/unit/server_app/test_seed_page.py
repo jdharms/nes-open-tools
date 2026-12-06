@@ -155,6 +155,19 @@ def test_the_seed_page_shows_each_transformed_hole_and_how_many(unwritten_client
     assert "seed.details.chance_p100" in page and "seed.details.chance_p25" in page
 
 
+@pytest.mark.parametrize("community", [True, False])
+def test_the_seed_page_lists_community_holes_among_its_sources(
+    unwritten_client, community
+):
+    sources = {US_ROM, "community"} if community else {US_ROM}
+    seed_id = generate_seed(unwritten_client, seed_form(sources=sources))
+    page = unwritten_client.get(f"/h/{seed_id}").text
+    row = re.search(r"seed\.details\.sources.*?</tr>", page, re.DOTALL)
+    assert row is not None
+    assert vanilla_rom(US_ROM).title in row.group(0)
+    assert ("seed.details.source_community" in row.group(0)) is community
+
+
 def test_the_seed_page_names_the_wind_profiles_it_was_generated_under(
     unwritten_client,
 ):

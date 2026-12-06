@@ -14,9 +14,9 @@ from golf.core import jp_rom_utils, rom_utils
 from golf.core.patches.sram_defaults import BAG_SIZE, NAME_LENGTH
 from golf.randomizer.authors import Authors
 from golf.randomizer.build import FINISH_ABI_VERSION
-from golf.randomizer.catalog import JP_ROM, US_ROM
+from golf.randomizer.catalog import COMMUNITY, JP_ROM, US_ROM
 from golf.randomizer.curation import CurationSnapshot
-from golf.randomizer.manifest import SOURCES, ClubRules
+from golf.randomizer.manifest import ROMS, ClubRules
 from golf.randomizer.music import TRACKS, Track
 from golf.randomizer.roms import VanillaRom, vanilla_rom
 from golf.randomizer.wind import DIRECTION_PROFILES, SPEED_PROFILES
@@ -100,7 +100,7 @@ def generate_options() -> GenerateOptions:
     return GenerateOptions(
         modes=MODE_CHOICES,
         courses=tuple(_course_option(slug) for slug in COURSE_CHOICES),
-        sources=tuple(vanilla_rom(source) for source in SOURCES),
+        sources=tuple(vanilla_rom(source) for source in ROMS),
         music=tuple(_course_option(slug) for slug in MUSIC_CHOICES if slug in TRACKS),
         draw_rules=tuple(DRAW_RULE_CHOICES),
         chances=CHANCE_CHOICES,
@@ -322,7 +322,10 @@ class SeedView:
     mode: str
     #: a vanilla course's course, None for any other mode
     mode_course: MusicOption | None
+    #: the vanilla ROMs among the seed's sources
     sources: tuple[VanillaRom, ...]
+    #: whether community holes are among them too (ADR 0044)
+    community_source: bool
     allow_family_repeats: bool
     #: the draw rule's name: `expert_cap` when the seed's rules cap the expert holes on a
     #: nine, `uniform` when they do not, or a retired rule's name
@@ -539,8 +542,9 @@ def seed_view(
         mode=settings.mode,
         mode_course=_mode_course(settings.mode_rule),
         sources=tuple(
-            vanilla_rom(source) for source in SOURCES if source in settings.sources
+            vanilla_rom(source) for source in ROMS if source in settings.sources
         ),
+        community_source=COMMUNITY in settings.sources,
         allow_family_repeats=settings.allow_family_repeats,
         draw_rule=settings.draw_rule.rule,
         experts_per_nine=settings.draw_rule.per_nine,

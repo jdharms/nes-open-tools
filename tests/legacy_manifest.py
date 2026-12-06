@@ -3,6 +3,8 @@ stored seeds (`StoredManifest`)."""
 
 import copy
 
+from golf.randomizer.catalog import COMMUNITY
+
 #: settings fields schema 3 added, beside the `draw_rule` schemas 3 and 4 hold
 SCHEMA_3_SETTINGS = ("wind_speed_profile", "wind_direction_profile")
 #: hole fields schema 3 added
@@ -30,9 +32,9 @@ def draw_rule(settings: dict) -> dict:
 
 
 def as_schema(data: dict, schema: int) -> dict:
-    """A current manifest's JSON reshaped as schema 1 to 6: the fields it lacks removed,
-    and for schema 1 to 4 the standard course's `par` and `draw_rule` in place of
-    `constraints`.
+    """A current manifest's JSON reshaped as schema 1 to 7: the fields it lacks removed,
+    for schema 4 to 7 the community source as an included kind, and for schema 1 to 4
+    the standard course's `par` and `draw_rule` in place of `constraints`.
 
     The manifest should have been generated as that schema's seeds were, or what a stored
     reader supplies for the missing fields is not what it was made with: as a standard
@@ -42,6 +44,13 @@ def as_schema(data: dict, schema: int) -> dict:
     """
     data = copy.deepcopy(data)
     data["schema"] = schema
+    settings = data["settings"]
+    if COMMUNITY in settings["sources"]:
+        assert schema >= 4, "schemas 1 to 3 had no community holes"
+        settings["sources"].remove(COMMUNITY)
+        settings["include"].append(COMMUNITY)
+    if schema == 7:
+        return data
     for key in SCHEMA_7_COURSE:
         del data["course"][key]
     if schema == 6:

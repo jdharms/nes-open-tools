@@ -369,7 +369,7 @@
               {% endif %}
               <tr>
                 <th scope="row">{{ t("seed.details.sources") }}</th>
-                <td>{% for rom in seed.sources %}<cite>{{ rom.title }}</cite>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+                <td>{% for rom in seed.sources %}<cite>{{ rom.title }}</cite>{% if not loop.last %}<br>{% endif %}{% endfor %}{% if seed.community_source %}{% if seed.sources %}<br>{% endif %}<span class="source-title">{{ t("seed.details.source_community") }}</span>{% endif %}</td>
               </tr>
               <tr>
                 <th scope="row">{{ t("seed.details.family_repeats") }}</th>

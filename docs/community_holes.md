@@ -204,10 +204,10 @@ the list disagreeing, and a new hole that has been withdrawn. Commit `curation.j
 
 ### Reaching players
 
-A published hole is drawn only by a seed whose settings `include` `community` (below).
-The site's generate form includes them by default, beside the par 3 modes' `derived`,
-as a checkbox among the sources, with a switch to ask for at least 2 new holes a nine (ADR 0042,
-`request_from_state` in `server/forms.py`). The daily seed does not include them.
+A published hole is drawn only by a seed whose settings have `community` among their
+`sources` (below). The site's generate form checks that source by default, beside the two
+ROMs, with a switch to ask for at least 2 new holes a nine (ADR 0042, ADR 0044,
+`request_from_state` in `server/forms.py`). The daily seed does not draw them.
 
 The rangefinder lists each community course under its own group, and each author's loose
 holes, by display name, under another, untransformed and without a stroke index
@@ -218,6 +218,7 @@ for them, so publishing needs no rehydrate.
 
 ## Pools
 
-Like derived holes, community holes are in a seed's pool only when its settings
-`include` them ([manifest.md](manifest.md), ADR 0023). They need no ROM, so every
-checkout and the site can load them without rehydrating anything.
+Community holes are a source of their own beside the two ROMs: they are in a seed's
+pool only when its settings' `sources` name `community` ([manifest.md](manifest.md),
+ADR 0044). Settings may name it alone. They need no ROM, so every checkout and the site
+can load them without rehydrating anything.

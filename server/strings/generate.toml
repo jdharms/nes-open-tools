@@ -50,7 +50,7 @@ note = "plain: one vanilla course option; {course} the course name, {rom} its RO
 text = "{rom}: {course}"
 
 [generate.sources.legend]
-note = "legend over the source ROM checkboxes (ROM titles beside them); holes come from the checked ROMs; at least one"
+note = "legend over the source checkboxes (ROM titles and community holes beside them); holes come from the checked sources; at least one"
 text = "Sources"
 
 [generate.family_repeats.label]
@@ -58,7 +58,7 @@ note = "switch label; allow two versions of the same hole (e.g. a NES Open hole 
 text = "Allow multiple holes in the same family"
 
 [generate.community.label]
-note = "checkbox label in the sources list, beside the two game titles; include holes players made with the editor in the pool, drawn at the same odds as any other hole; on by default"
+note = "checkbox label in the sources list, beside the two game titles; holes players made with the editor, drawn at the same odds as any other hole; on by default"
 text = "Community Submissions"
 
 [generate.new_min.label]
@@ -194,7 +194,7 @@ text = "Roll"
 # Notices over the form when a submission is refused. One shows at a time.
 
 [generate.error.no_sources]
-note = "no source ROM checked; check at least one"
+note = "no source checked; check at least one"
 text = "You have to choose at least one source of holes for the randomized course."
 
 [generate.error.mode_needs_sources]

@@ -70,17 +70,22 @@ def test_the_default_form_submits_the_default_settings():
     settings = settings_from_state(
         FormState.from_form(FormData([*FormState.default().to_pairs()])), SEED
     )
-    # the form includes community holes, which the settings alone leave out
-    assert settings == Settings(prng_seed=SEED, include=frozenset({COMMUNITY}))
+    # the form checks community holes, which the settings alone leave out
+    every_source = frozenset({US_ROM, JP_ROM, COMMUNITY})
+    assert settings == Settings(prng_seed=SEED, sources=every_source)
     drawn = settings_from_state(FormState.default())
     assert drawn.prng_seed and drawn == Settings(
-        prng_seed=drawn.prng_seed, include=frozenset({COMMUNITY})
+        prng_seed=drawn.prng_seed, sources=every_source
     )
 
 
-def test_both_vanilla_sources_are_enabled():
-    assert FormState.default().sources == {US_ROM, JP_ROM}
+def test_every_source_is_enabled():
+    assert FormState.default().sources == {US_ROM, JP_ROM, COMMUNITY}
     assert submit(sources={US_ROM, JP_ROM}).sources == frozenset({US_ROM, JP_ROM})
+
+
+def test_community_holes_alone_are_a_source():
+    assert submit(sources={COMMUNITY}).sources == frozenset({COMMUNITY})
 
 
 def test_the_form_lists_every_mode_course_chance_music_and_club_but_the_putter():
@@ -108,7 +113,7 @@ def test_the_mercy_point_is_always_the_default_whatever_is_sent():
 def test_every_field_reaches_the_settings():
     settings = submit(
         mode="natural_par",
-        sources={US_ROM},
+        sources={US_ROM, COMMUNITY},
         allow_family_repeats=True,
         draw_rule="experts_0",
         mirror_chance="25",
@@ -119,13 +124,11 @@ def test_every_field_reaches_the_settings():
         clubs_max="10",
         banned={"1W", "sw"},
         required_bag={"3W", "5I", "PW"},
-        community=True,
         new_min=True,
     )
     assert settings == Settings(
         prng_seed=SEED,
-        sources=frozenset({US_ROM}),
-        include=frozenset({COMMUNITY}),
+        sources=frozenset({US_ROM, COMMUNITY}),
         allow_family_repeats=True,
         constraints=(
             *mode_rules("natural_par", 0),
@@ -195,15 +198,12 @@ def test_a_vanilla_course_takes_its_own_rom_and_no_cap():
 
 @pytest.mark.parametrize("mode", ["par_3", "executive"])
 def test_a_short_course_draws_on_derived_holes_too(mode):
-    assert request_from_state(state(mode=mode))["include"] == ["derived", COMMUNITY]
-    unticked = request_from_state(state(mode=mode, community=False))
-    assert unticked["include"] == ["derived"]
+    assert request_from_state(state(mode=mode))["include"] == ["derived"]
 
 
 @pytest.mark.parametrize("mode", ["standard", "natural_par"])
 def test_a_full_course_draws_on_no_derived_holes(mode):
-    assert request_from_state(state(mode=mode))["include"] == [COMMUNITY]
-    assert "include" not in request_from_state(state(mode=mode, community=False))
+    assert "include" not in request_from_state(state(mode=mode))
 
 
 def test_a_vanilla_course_draws_on_its_own_holes_only():
@@ -217,16 +217,20 @@ def test_a_vanilla_course_draws_on_its_own_holes_only():
 def test_the_new_minimum_is_read_only_with_community_holes():
     minimum = {"rule": "new_min", "per_nine": NEW_MIN_PER_NINE}
     assert minimum in request_from_state(state(new_min=True))["constraints"]
-    without = request_from_state(state(community=False, new_min=True))
+    without = request_from_state(state(sources={US_ROM, JP_ROM}, new_min=True))
     assert minimum not in without["constraints"]
     assert minimum not in request_from_state(state())["constraints"]
 
 
-def test_an_unticked_community_switch_is_off():
+def test_an_unticked_community_source_is_off():
     pairs = FormData(
-        [(k, v) for k, v in FormState.default().to_pairs() if k != "community"]
+        [
+            (k, v)
+            for k, v in FormState.default().to_pairs()
+            if (k, v) != ("sources", COMMUNITY)
+        ]
     )
-    assert not FormState.from_form(pairs).community
+    assert FormState.from_form(pairs).sources == {US_ROM, JP_ROM}
 
 
 def test_the_form_sends_a_request_with_nothing_weighted():

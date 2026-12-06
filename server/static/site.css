@@ -2,7 +2,8 @@
 
 /* Titles of games, written as <cite> in server/strings.toml: italic by convention, with
    weight and the strongest text color so they stand out in running text without looking
-   like links. The generate form's community source takes the same look beside them. */
+   like links. The community source takes the same look beside them, on the generate
+   form and the seed page. */
 cite,
 .source-title {
   font-style: italic;

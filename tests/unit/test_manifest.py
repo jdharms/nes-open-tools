@@ -458,13 +458,37 @@ def test_a_manifest_records_its_prng_seed():
         manifest(settings=Settings())
 
 
-def test_include_round_trips_and_is_written_in_a_fixed_order():
-    value = manifest(
-        settings=Settings(prng_seed="abc", include=frozenset({"community", "derived"}))
+def test_include_and_sources_round_trip_and_are_written_in_a_fixed_order():
+    settings = Settings(
+        prng_seed="abc",
+        sources=frozenset({"community", "mario_open_jp", "nes_open_us"}),
+        include=frozenset({"derived"}),
     )
-    assert value.to_json()["settings"]["include"] == ["derived", "community"]
+    value = manifest(settings=settings)
+    assert value.to_json()["settings"]["include"] == ["derived"]
+    assert value.to_json()["settings"]["sources"] == [
+        "nes_open_us",
+        "mario_open_jp",
+        "community",
+    ]
     assert round_trip(value) == value
     assert manifest().to_json()["settings"]["include"] == []
+    assert manifest().to_json()["settings"]["sources"] == [
+        "nes_open_us",
+        "mario_open_jp",
+    ]
+
+
+def test_community_holes_are_a_source_and_not_an_included_kind():
+    assert Settings(sources=frozenset({"community"})).sources == {"community"}
+    with pytest.raises(ManifestError, match="community is a source"):
+        Settings(include=frozenset({"community"}))
+
+
+@pytest.mark.parametrize("sources", [set(), {"community", "other"}])
+def test_settings_refuse_sources_they_cannot_draw_from(sources):
+    with pytest.raises(ManifestError, match="sources"):
+        Settings(sources=frozenset(sources))
 
 
 @pytest.mark.parametrize("include", [{"vanilla"}, {"derived", "other"}, {""}])
@@ -576,7 +600,7 @@ def issued(schema: int, **overrides) -> dict:
     return value.to_json() if schema == SCHEMA else as_schema(value.to_json(), schema)
 
 
-@pytest.mark.parametrize("schema", [1, 2, 3, 4, 5, 6, SCHEMA])
+@pytest.mark.parametrize("schema", [1, 2, 3, 4, 5, 6, 7, SCHEMA])
 def test_a_stored_manifest_of_any_schema_reads_as_its_seed_was_made(schema):
     stored = StoredManifest.from_json(issued(schema))
     made = manifest(settings=UNIFORM_SETTINGS)
@@ -618,6 +642,22 @@ def test_a_stored_manifest_of_any_schema_reads_as_its_seed_was_made(schema):
             made_slot.wind_seed,
         )
         assert slot.wind == made_slot.dealt_wind == made_slot.wind
+
+
+@pytest.mark.parametrize("schema", [4, 5, 6, 7, SCHEMA])
+def test_a_stored_seed_that_drew_community_holes_has_them_among_its_sources(schema):
+    settings = Settings(
+        prng_seed="abc",
+        sources=frozenset({"nes_open_us", "community"}),
+        include=frozenset({"derived"}),
+        constraints=standard_rules(None),
+    )
+    data = issued(schema, settings=settings)
+    if schema < SCHEMA:
+        assert data["settings"]["include"] == ["derived", "community"]
+    stored = StoredManifest.from_json(data)
+    assert stored.settings.sources == frozenset({"nes_open_us", "community"})
+    assert stored.settings.include == frozenset({"derived"})
 
 
 def test_a_stored_manifest_reads_every_field_the_current_schema_has():

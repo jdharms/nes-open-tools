@@ -48,16 +48,21 @@ from .transforms import TransformError, parse_transform
 from .wind import DIRECTION_PROFILES, SPEED_PROFILES, VANILLA
 from .words import MagicWordsError, check_magic_words
 
-SCHEMA = 7
+SCHEMA = 8
 #: what a stored manifest without `build_version` or `finish_abi_version`, as schema 1's
 #: are, was built with and exposes
 LEGACY_BUILD_VERSION = 1
 LEGACY_FINISH_ABI_VERSION = 1
 HOLE_COUNT = 18
-SOURCES = (US_ROM, JP_ROM)
-#: the kinds of hole a seed's settings may add to its pool, which otherwise holds
-#: vanilla holes only (ADR 0023)
-INCLUDABLE = (DERIVED, COMMUNITY)
+#: the vanilla ROMs, in the order a seed lists the ones it needs
+ROMS = (US_ROM, JP_ROM)
+#: where a seed's holes may come from: a vanilla ROM, or the community (ADR 0044)
+SOURCES = (*ROMS, COMMUNITY)
+#: the sources a seed draws from when its settings name none
+DEFAULT_SOURCES = ROMS
+#: the kinds of hole a seed's settings may add to its pool, which otherwise holds no
+#: derived holes (ADR 0044)
+INCLUDABLE = (DERIVED,)
 DEFAULT_MERCY_POINT = 9
 #: the tap-in records the hole as one stroke past the mercy point, in a byte
 MERCY_POINTS = range(1, 255)
@@ -292,8 +297,9 @@ class Settings:
     """What a seed is generated from. A `prng_seed` of None asks generation to draw one."""
 
     prng_seed: str | None = None
-    sources: frozenset[str] = frozenset(SOURCES)
-    #: the kinds of hole added to the pool beside the vanilla ones, from `INCLUDABLE`
+    #: where the pool's holes may come from, a non-empty selection of `SOURCES`
+    sources: frozenset[str] = frozenset(DEFAULT_SOURCES)
+    #: the kinds of hole added to the pool beside the original ones, from `INCLUDABLE`
     include: frozenset[str] = frozenset()
     exclude_tags: frozenset[str] = frozenset()
     allow_family_repeats: bool = False
@@ -330,6 +336,10 @@ class Settings:
             raise ManifestError(
                 f"sources must be a non-empty selection of {list(SOURCES)}, got {list(self.sources)}"
             )
+        if COMMUNITY in self.include:
+            raise ManifestError(
+                f"include: {COMMUNITY} is a source; name it in sources (ADR 0044)"
+            )
         if not self.include <= set(INCLUDABLE):
             raise ManifestError(
                 f"include must be a selection of {list(INCLUDABLE)}, got {sorted(self.include)}"
@@ -346,11 +356,11 @@ class Settings:
         except RuleError as problem:
             raise ManifestError(f"constraints: {problem}") from None
         object.__setattr__(self, "constraints", rules)
-        if COMMUNITY not in self.include and any(
+        if COMMUNITY not in self.sources and any(
             rule.name == NEW_MIN for rule in rules
         ):
             raise ManifestError(
-                f"constraints: {NEW_MIN} needs include to name {COMMUNITY}"
+                f"constraints: {NEW_MIN} needs sources to name {COMMUNITY}"
             )
         if self.wind_speed_profile not in SPEED_PROFILES:
             raise ManifestError(
@@ -725,6 +735,8 @@ class Manifest:
 #   or `finish_abi_version` is 1, no `draw_rule` or `constraints` is a uniform draw, no
 #   wind profile is `vanilla`, no `include` is none, and a hole without wind anchors has
 #   the ones its wind seed deals;
+# - a schema 4 to 7 seed's `include` of `community` is read as `community` among its
+#   `sources`, where schema 8 names it (ADR 0044);
 # - schema 5's `constraints` stand in for the `draw_rule` of schemas 3 and 4: the draw
 #   rule a seed shows is the expert cap its rules set, or `uniform` without one;
 # - a field every schema has must be present;
@@ -882,11 +894,15 @@ class StoredSettings:
             draw_rule = StoredDrawRule.from_json(data["draw_rule"])
         else:
             draw_rule = StoredDrawRule()
+        sources = frozenset(_strings(_field(data, "sources", "settings"), "sources"))
+        include = frozenset(_strings(data.get("include", []), "include"))
+        if COMMUNITY in include:
+            sources, include = sources | {COMMUNITY}, include - {COMMUNITY}
         return cls(
             prng_seed=prng_seed,
             par=par,
-            sources=frozenset(_strings(_field(data, "sources", "settings"), "sources")),
-            include=frozenset(_strings(data.get("include", []), "include")),
+            sources=sources,
+            include=include,
             exclude_tags=frozenset(
                 _strings(data.get("exclude_tags", []), "exclude_tags")
             ),
@@ -1029,4 +1045,4 @@ def required_roms(
     needed: set[str | None] = {US_ROM, track(manifest.course.music).rom}
     for slot in manifest.course.holes:
         needed.add(catalog[slot.id].rom)
-    return tuple(rom for rom in SOURCES if rom in needed)
+    return tuple(rom for rom in ROMS if rom in needed)

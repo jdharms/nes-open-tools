@@ -169,8 +169,8 @@ other than the checked-in ones; deltas are read and written beside the index giv
 ## Drawing them
 
 A derived hole is in no pool by default. A seed's settings name the kinds of hole added
-to the vanilla ones in `include` ([manifest.md](manifest.md)), and only a pool that
-includes `derived` holds them:
+to the original ones in `include` ([manifest.md](manifest.md), ADR 0044), and only a pool
+that includes `derived` holds them, from the sources its settings name:
 
 ```bash
 golf-randomize generate --include derived

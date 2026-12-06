@@ -2,11 +2,12 @@
 The pool: the holes a seed may draw, grouped into the families a draw chooses between.
 
 A hole is in the pool when its lineage's newest version is not withdrawn, curation leaves
-it drawable, its kind is one the settings ask for, its source ROM is one the settings
-allow, and it has none of the excluded tags. Vanilla holes are always asked for. A derived
-or community hole is in the pool only when the settings' `include` names its kind, so a
-hole added to the catalog is in no pool that did not ask for its kind (ADR 0023). A derived
-hole's source ROM is its base's; a community hole has none, and needs none.
+it drawable, its source is among the settings' `sources`, its kind is one the settings ask
+for, and it has none of the excluded tags (ADR 0044). The sources are the two vanilla
+ROMs and the community: a vanilla hole's is its ROM, a community hole's is `community`,
+and a derived hole's is its base's. Original holes are always asked for; a derived hole
+is in the pool only when the settings' `include` names its kind, so a derived hole added
+to the catalog is in no pool that did not ask for derived holes.
 
 Holes a curator put in one family form one `Family`; every other hole is a family of its
 own, and so is every hole when the settings allow family repeats. Generation draws a
@@ -18,7 +19,7 @@ the rule that caps them. See docs/manifest.md.
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from .catalog import VANILLA, Catalog, CatalogEntry, HoleId
+from .catalog import DERIVED, Catalog, CatalogEntry, HoleId
 from .curation import EXPERT_TAG, CurationSnapshot
 from .manifest import Settings
 
@@ -67,9 +68,9 @@ def build_pool(
         record = curation.for_hole(entry.id)
         if not record.drawable:
             continue
-        if entry.kind != VANILLA and entry.kind not in settings.include:
+        if entry.pool_source not in settings.sources:
             continue
-        if entry.rom is not None and entry.rom not in settings.sources:
+        if entry.kind == DERIVED and DERIVED not in settings.include:
             continue
         if record.tags & settings.exclude_tags:
             continue

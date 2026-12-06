@@ -8,7 +8,7 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from golf.randomizer.catalog import HoleStore
+from golf.randomizer.catalog import COMMUNITY, Catalog, HoleStore
 from golf.randomizer.curation import NEW_TAG, CurationSnapshot
 from golf.randomizer.generate import GenerationError
 from golf.randomizer.manifest import DEFAULT_MERCY_POINT, Manifest
@@ -207,9 +207,32 @@ def test_a_new_minimum_the_pool_cannot_meet_has_its_own_notice(
         assert seed_count(test_client) == 0
 
 
+def test_community_holes_alone_reach_generation_as_a_source(
+    catalog, curation, tmp_path
+):
+    # with no community holes in the catalog, choosing only them can fill nothing
+    no_community = Catalog(
+        catalog.version,
+        {id: entry for id, entry in catalog.entries.items() if entry.kind != COMMUNITY},
+    )
+    builder = FakeBuilder(no_community, curation, HoleStore(), tmp_path / "x.nes")
+    with app_client(strings=UNWRITTEN, builder=builder) as test_client:
+        form = FormState.default()
+        form.sources = {COMMUNITY}
+        response = post_generate(test_client, form)
+        assert response.status_code == 400
+        assert "generate.error.pool" in response.text
+        assert "generate.error.no_sources" not in response.text
+        assert seed_count(test_client) == 0
+
+
 def test_community_holes_are_a_source_and_the_minimum_follows_them(client):
     page = client.get("/generate").text
     community = page.index('id="generate-community"')
+    assert re.search(
+        r'id="generate-community"\s+name="sources"\s+value="community"\s+checked',
+        page,
+    )
     sources = page.rindex("<fieldset", 0, community)
     assert page.index('name="sources"', sources) < community
     assert page.index("</fieldset>", sources) > community

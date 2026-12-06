@@ -63,8 +63,9 @@
       <label>
         <input type="checkbox"
                id="generate-community"
-               name="community"
-               {% if form.community %}checked{% endif %}>
+               name="sources"
+               value="community"
+               {% if "community" in form.sources %}checked{% endif %}>
         <span class="source-title">{{ t("generate.community.label") }}</span>
       </label>
     </fieldset>

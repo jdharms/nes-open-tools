@@ -1,11 +1,12 @@
 +++
-status = "accepted"
-date = 2026-10-08
+status = "superseded"
+date = 2026-12-05
 area = "randomizer"
 permanent = false
 revisit_when = "players need to choose among derived or community holes more finely than by kind, such as short holes without other variants"
 drafted_by = "Claude"
 supersedes = []
+superseded_by = 44
 +++
 
 # Holes that are not vanilla enter the pool only when a seed's settings include their kind

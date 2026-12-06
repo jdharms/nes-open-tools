@@ -95,11 +95,11 @@ def test_a_derived_hole_is_drawn_only_when_its_kind_is_included():
         "jdharms/nes_us_12_short": ["jdharms/nes_us_12_short"],
         "nes_us/12": ["nes_us/12"],
     }
-    # a community hole needs no ROM at all
-    community = Settings(include=frozenset({COMMUNITY}), sources=frozenset({US_ROM}))
+    # a derived hole's source is its base's, and including derived holes adds none
+    # from a source the settings leave out
+    community = Settings(include=frozenset({DERIVED}), sources=frozenset({COMMUNITY}))
     assert pool_keys(build_pool(holes, CurationSnapshot(), community)) == {
-        "dharms/cliffside": ["dharms/cliffside"],
-        "nes_us/12": ["nes_us/12"],
+        "dharms/cliffside": ["dharms/cliffside"]
     }
 
 
@@ -122,7 +122,7 @@ def test_a_derived_hole_shares_its_bases_family_and_takes_tags():
     }
 
 
-def test_filters_by_source_and_never_draws_community_holes():
+def test_filters_by_source_and_draws_community_holes_only_as_a_source():
     holes = catalog(
         entry("nes_us/01"),
         entry("jp_uk/01", rom=JP_ROM),
@@ -136,6 +136,15 @@ def test_filters_by_source_and_never_draws_community_holes():
         holes, CurationSnapshot(), Settings(sources=frozenset({US_ROM}))
     )
     assert pool_keys(us_only) == {"nes_us/01": ["nes_us/01"]}
+    with_community = Settings(sources=frozenset({US_ROM, COMMUNITY}))
+    assert pool_keys(build_pool(holes, CurationSnapshot(), with_community)) == {
+        "dharms/cliffside": ["dharms/cliffside"],
+        "nes_us/01": ["nes_us/01"],
+    }
+    community_only = Settings(sources=frozenset({COMMUNITY}))
+    assert pool_keys(build_pool(holes, CurationSnapshot(), community_only)) == {
+        "dharms/cliffside": ["dharms/cliffside"]
+    }
 
 
 def test_excludes_tagged_holes():

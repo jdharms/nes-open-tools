@@ -86,7 +86,7 @@ def test_draws_a_prng_seed_when_the_settings_have_none(real_catalog, real_curati
 
 def test_records_versions_and_round_trips(real_catalog, real_curation):
     manifest = generate(real_catalog, real_curation, Settings(prng_seed="abc"))
-    assert manifest.schema == SCHEMA == 7
+    assert manifest.schema == SCHEMA == 8
     assert manifest.generator_version == GENERATOR_VERSION
     assert manifest.build_version == BUILD_VERSION == 9
     assert manifest.finish_abi_version == FINISH_ABI_VERSION == 2
@@ -359,7 +359,7 @@ def test_a_new_minimum_holds_on_each_nine():
     new = {f"a/four_{n}" for n in range(4)}
     holes = minimal_catalog(par4=20, extra=community)
     settings = Settings(
-        include=frozenset({COMMUNITY}),
+        sources=frozenset({US_ROM, JP_ROM, COMMUNITY}),
         constraints=(
             *standard_rules(),
             Rule.parse({"rule": "new_min", "per_nine": 2}),
@@ -376,7 +376,7 @@ def test_a_new_minimum_the_pool_cannot_meet_is_reported():
     holes = minimal_catalog(par4=20, extra=community)
     settings = Settings(
         prng_seed="abc",
-        include=frozenset({COMMUNITY}),
+        sources=frozenset({US_ROM, JP_ROM, COMMUNITY}),
         constraints=(
             *standard_rules(),
             Rule.parse({"rule": "new_min", "per_nine": 2}),
@@ -386,8 +386,8 @@ def test_a_new_minimum_the_pool_cannot_meet_is_reported():
         generate(holes, tagged_new({"a/four_0"}), settings)
 
 
-def test_a_new_minimum_needs_community_holes_included():
-    with pytest.raises(ManifestError, match="needs include"):
+def test_a_new_minimum_needs_community_holes_among_the_sources():
+    with pytest.raises(ManifestError, match="needs sources"):
         Settings(
             constraints=(
                 *standard_rules(),
