@@ -513,6 +513,19 @@ uv run golf-site-screenshot @seed @daily @round --populate --expand -o <scratchp
 uv run golf-site-screenshot @daily --populate --viewer signed-out --closed -o <scratchpad>/shots
 ```
 
+To look at the development site's own data instead, `--database` serves a copy of a
+database file, taken with SQLite's backup so a running `golf-site` is read consistently;
+the file is never written. No rollover runs, so the days shown are the ones stored. Pass
+real paths, since the `@` tokens belong to `--populate`. `--login NAME` signs in as a
+new development user; `--user NAME` signs in as the copy's player with that username or
+display name instead, by giving them the development login `dev:user<id>` in the copy and
+putting back the names and avatar each bypass sign-in overwrites:
+
+```bash
+uv run golf-site-screenshot / /h/<seed> /daily --database golf_site.db --login alice -o <scratchpad>/shots
+uv run golf-site-screenshot /me --database golf_site.db --user <player> -o <scratchpad>/shots
+```
+
 A new state worth looking at, such as a withdrawn day or a field of one, goes in
 `server/dev_fixtures.py` behind an option, rather than in a one-off script; the data goes
 in through the owning modules, never with SQL of its own.

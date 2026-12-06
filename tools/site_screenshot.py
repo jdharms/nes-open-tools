@@ -17,16 +17,23 @@ filled first with placeholder data (`server/dev_fixtures.py`): a rated ordinary 
 a few rounds and today's daily with a field of twelve, which paths name as @seed, @daily
 @round (the viewer's daily round) and @match (the viewer's match against a rival in the
 field); --viewer picks who looks and --closed shuts the
-day. That builds four seeds, so it needs the vanilla US ROM too. Browser console
-errors and page errors are printed and make the command exit 1.
+day. That builds four seeds, so it needs the vanilla US ROM too. With --database, the
+site serves a copy of an existing database instead, such as the development site's, taken
+with SQLite's backup so a running site's file is read consistently; the file itself is
+never written, and no rollover runs, so the pages show the days already stored. With
+--user as well, each browser signs in as one of that database's players: the copy gives
+them a development login, and their names and avatar are put back after each sign-in. Browser
+console errors and page errors are printed and make the command exit 1.
 
 Needs the dev dependencies and a Playwright browser (uv run playwright install chromium).
 """
 
 import argparse
 import re
+import sqlite3
 import sys
-from dataclasses import replace
+import tempfile
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -47,6 +54,8 @@ examples:
   golf-site-screenshot @daily @round --populate --viewer unplayed -o shots
   golf-site-screenshot @daily --populate --viewer signed-out --closed -o shots
   golf-site-screenshot "@round?net=separate" --populate -o shots
+  golf-site-screenshot / /h/<seed> --database golf_site.db --login alice -o shots
+  golf-site-screenshot /me --database golf_site.db --user concision -o shots
 """
 
 #: what --populate names, each a page of the placeholder data
@@ -186,6 +195,8 @@ def capture(
                                     problems.append(
                                         f"{label}: signing in as {args.sign_in} left the header signed out"
                                     )
+                                elif args.after_sign_in:
+                                    args.after_sign_in()
                             response = page.goto(base + path, wait_until="networkidle")
                             if response is None or not response.ok:
                                 status = (
@@ -269,6 +280,64 @@ def token_of(path: str) -> str:
     return re.split(r"[/?]", path, maxsplit=1)[0]
 
 
+def copy_database(source: Path, target: Path) -> None:
+    """Copy a SQLite database with the backup API, which reads a live site's file
+    (its WAL included) consistently, and opens the source read-only."""
+    src = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
+    dst = sqlite3.connect(target)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+
+
+@dataclass(frozen=True)
+class LentLogin:
+    """A database player given a development login, and the names it overwrites."""
+
+    user_id: int
+    username: str
+    global_name: str | None
+    avatar: str | None
+
+    @property
+    def dev_name(self) -> str:
+        return f"user{self.user_id}"
+
+    def restore(self, db) -> None:
+        """Put back the names and avatar a bypass sign-in replaced."""
+        with db.transaction() as conn:
+            conn.execute(
+                "UPDATE users SET username = ?, global_name = ?, avatar = ? WHERE id = ?",
+                (self.username, self.global_name, self.avatar, self.user_id),
+            )
+
+
+def lend_dev_login(database: Path, name: str) -> LentLogin:
+    """Give the player named `name` (username or display name) in a copied database
+    the development login `dev:user<id>`, so the bypass signs in as them."""
+    conn = sqlite3.connect(database)
+    try:
+        rows = conn.execute(
+            "SELECT id, username, global_name, avatar FROM users "
+            "WHERE username = ? OR global_name = ?",
+            (name, name),
+        ).fetchall()
+        if len(rows) != 1:
+            found = "no player" if not rows else f"{len(rows)} players"
+            raise LookupError(f"{found} named {name} in {database.name}")
+        player = LentLogin(*rows[0])
+        with conn:
+            conn.execute(
+                "UPDATE users SET discord_id = ? WHERE id = ?",
+                ("dev:" + player.dev_name, player.user_id),
+            )
+    finally:
+        conn.close()
+    return player
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Render randomizer site pages to PNG in headless Chromium.",
@@ -345,7 +414,28 @@ def main() -> int:
         action="store_true",
         help="with --populate, look after the daily has closed rather than while it is open",
     )
+    parser.add_argument(
+        "--database",
+        type=Path,
+        metavar="PATH",
+        help="serve a copy of this SQLite database instead of an empty one (the file "
+        "is never written, and no rollover runs); not with --populate",
+    )
+    parser.add_argument(
+        "--user",
+        metavar="NAME",
+        help="with --database, sign each browser in as the player with this username "
+        "or display name (the copy gives them a development login)",
+    )
     args = parser.parse_args()
+    if args.database and args.populate:
+        parser.error("--database and --populate each supply the data; pass one")
+    if args.database and not args.database.is_file():
+        parser.error(f"no database at {args.database}")
+    if args.user and not args.database:
+        parser.error("--user needs --database")
+    if args.user and args.login:
+        parser.error("--login and --user each pick who signs in; pass one")
     if not args.populate and (args.viewer or args.closed):
         parser.error("--viewer and --closed need --populate")
     if args.populate and args.login and args.viewer:
@@ -375,9 +465,25 @@ def main() -> int:
     from server.live import LiveServer
     from server.ratelimit import RateLimiter
 
-    # The environment's ROM and hole directories, so --generate can build; never its database.
-    config = replace(Config.from_env(), database=":memory:")
+    # The environment's ROM and hole directories, so --generate can build; never its
+    # database, though --database serves a copy of one.
+    scratch = tempfile.TemporaryDirectory(prefix="golf-site-screenshot-")
+    database = ":memory:"
+    if args.database:
+        database = str(Path(scratch.name) / "site.db")
+        copy_database(args.database, Path(database))
+    config = replace(Config.from_env(), database=database)
     args.sign_in = args.login
+    args.after_sign_in = None
+    player: LentLogin | None = None
+    if args.user:
+        try:
+            player = lend_dev_login(Path(database), args.user)
+        except LookupError as problem:
+            scratch.cleanup()
+            print(f"error: {problem}", file=sys.stderr)
+            return 1
+        args.sign_in = player.dev_name
     if args.populate and not args.login:
         args.sign_in = {
             "played": dev_fixtures.VIEWER,
@@ -400,9 +506,15 @@ def main() -> int:
             else dev_fixtures.open_moment(day)
         )
         app_options = {"clock": lambda: moment, "rollover_seconds": None}
+    if args.database:
+        # The copy shows the days already stored; a rollover would add today's.
+        app_options = {"rollover_seconds": None}
     # Every viewport and scheme may generate a seed, more than a player's bucket holds.
     limiter = RateLimiter(capacity=1000, refill_seconds=1)
     app = create_app(config, rate_limiter=limiter, **app_options)
+    if player is not None:
+        lent = player
+        args.after_sign_in = lambda: lent.restore(app.state.db)
     try:
         with LiveServer(app) as base:
             named: dict[str, str] = {}
@@ -425,6 +537,8 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+    finally:
+        scratch.cleanup()
 
     for shot in written:
         print(f"wrote {shot}")

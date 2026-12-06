@@ -177,3 +177,53 @@ def test_a_placeholder_page_needs_populate(tmp_path):
     completed = run("@daily", "-o", tmp_path)
     assert completed.returncode == 2
     assert "need --populate" in completed.stderr
+
+
+def site_database(path: Path) -> Path:
+    """A migrated site database holding one Discord player, `withlove` shown as `concise`."""
+    from server.db import Database
+    from server.users import sign_in
+
+    db = Database(str(path))
+    db.migrate()
+    sign_in(db, "174980995471114240", "withlove", "concise", None)
+    db.close()
+    return path
+
+
+def test_database_serves_a_copy_and_user_signs_in_as_its_player(tmp_path):
+    source = site_database(tmp_path / "golf_site.db")
+    before = source.read_bytes()
+    completed = run(
+        "/me",
+        "--database",
+        source,
+        "--user",
+        "concise",
+        "--viewports",
+        "phone",
+        "--schemes",
+        "light",
+        "-o",
+        tmp_path / "shots",
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert (
+        (tmp_path / "shots" / "me-phone-light.png")
+        .read_bytes()
+        .startswith(PNG_SIGNATURE)
+    )
+    assert source.read_bytes() == before
+
+
+def test_user_names_a_player_the_database_holds(tmp_path):
+    source = site_database(tmp_path / "golf_site.db")
+    completed = run("/me", "--database", source, "--user", "nobody", "-o", tmp_path)
+    assert completed.returncode == 1
+    assert "no player named nobody" in completed.stderr
+
+
+def test_user_needs_database(tmp_path):
+    completed = run("/me", "--user", "concise", "-o", tmp_path)
+    assert completed.returncode == 2
+    assert "--user needs --database" in completed.stderr
