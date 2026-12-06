@@ -294,6 +294,69 @@ to the edge of the sand. A pixel is 2 yards.
 - **A caught ball still moves.** It stops at the last sand it was over, not where it was
   hit from, and the stroke counts.
 
+## The TAS roll
+
+Hold Down on the frame A stops the accuracy meter, then let go of it, or switch to Up, a
+few frames later. The ball flies as a high shot and rolls as a normal or low one.
+
+**Why it works.** `UpdateSwingHiLoAndAim` writes `SwingHiLo` on every frame of the swing,
+not just while aiming, and keeps running after launch until the swing animation reaches
+impact (`LD_ACB4`, from `$AC8F`). Two things read `SwingHiLo`:
+
+- **The launch**, on the launch frame: the loft step (see **Launch**).
+- **`ProcessLanding`**, on every ground frame: the friction k (see **On the ground**).
+  By then the swing animation has reached impact, so it reads the last value written.
+
+**The window.** Call the frame of the A press that stops the accuracy meter frame 0. The
+launch takes what is held on frame 0. The friction takes what is held on frame
+`frames_to_impact` + 1, the last frame `SwingHiLo` is written; any change on frames 1
+through that one counts. `meter.swing` gives `frames_to_impact` for any swing. For a
+full-power fast swing it depends on the accuracy stop, one frame for every frame the press
+comes early or late, because the animation's climb to impact does not depend on the
+accuracy meter:
+
+| Accuracy stop (`$D7` − `$30`) | −9 | −3 | 0 | +4 | +7 | +10 | +13 or later |
+|---|---|---|---|---|---|---|---|
+| Last frame that counts | 8 | 6 | 5 | 4 | 3 | 2 | 1 |
+
+An early stop curves right and a late one curves left. Near center and at strong power,
+`frames_to_impact` is 3-5 at fast swing speed, 4-6 at medium and 6-9 at slow. Weak swings
+have shorter windows, and a power stop of `$20` or more has none. Putts never reach
+impact, and the putter's hi/lo step is 0.
+
+**What it gains.** Landing high costs more than launching high gains, and the high
+landing is what the TAS roll avoids:
+
+- **First contact on tee or fairway**: 80 or 48 normal, 144 or 113 high. Low is 96 or 65,
+  less 16 × the club's hi/lo step (at most 63), which for the driver is 80 or 49, the same
+  as normal.
+- **Rolling on tee or fairway**: 6 a frame normal, 7 high, 4 low.
+- **Green**: a low landing skips the first-contact grab (`PenaltyAccumulator` + `$20`)
+  and rolls at 1 a frame instead of 2 or 3.
+- **Rough**: high is the same as normal, and low only softens the first contact.
+- **BACK 1 and BACK 2**: their first-contact value on tee or fairway applies only to a
+  landing that is not low, so switching to Up cancels their bite there.
+
+Played in `rom_game.py`'s machine with the hold changed between frames, a full-power,
+dead-center, fast 1W from the U.S. 2nd's tee (aim 6, `RngState` `$1234`), carrying onto
+fairway:
+
+| Input | Total (yards) |
+|---|---|
+| Down held throughout | 296.3 |
+| Neither held | 305.1 |
+| Down, released by frame 5 | 309.3 |
+| Down, switched to Up by frame 5 | 309.7 |
+| Down, released on frame 6 or later | 296.3 |
+
+The model over uniform fairway (64 RNG states, fast 1W, full power) gives the same
+picture: 293 yards for Down throughout, 302 for neither, 306 for Down then released and
+308 for Down then Up.
+
+**The model takes one hi/lo.** `ShotInput.hi_lo` sets both the launch and the landing,
+and `rom_game.py` holds it for the whole swing, so neither plays a TAS roll as it is. The
+numbers above set the landing's value on `ShotInFlight` separately.
+
 ## After the shot: water and out of bounds
 
 The play loop (bank 13 `$85E9-$8672`) deals with the lie the ball finished on:
@@ -523,14 +586,6 @@ What it does not show:
 - **`stale` between shots.** The tests feed the port the `$C6`-`$C8` the machine really
   held. In a round they hold the last shot's final projection, which a caller without
   the game has to work out or leave at zero.
-
-### Hi/lo is read after the swing
-
-`UpdateSwingHiLoAndAim` runs on every frame of the swing, not just while aiming, and keeps
-running after launch until the swing animation reaches impact (`LD_ACB4`, from `$AC8F`).
-The launch angle uses `SwingHiLo` at launch. The landing friction (a low shot's softer
-first bounce and lower roll friction, a high shot's higher) uses it as it is when the ball
-lands. So letting go of Up or Down just after the swing changes how the ball bites.
 
 ## The model
 

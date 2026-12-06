@@ -142,6 +142,7 @@ Byte-level layout of the course data banks: the `nes-open-golf-rom-layout` skill
 | Course intro | 12 | `$9262` `SetupCourseIntroScene`, `$9478` `ShowCourseIntroScene`; `$92EC` the sunset showing after the scorecard, palette `$9837`; sprite 0 for the raster split is record `$98F3`, metasprite bank 10 `$AEA6` (tile `$1B`) | `course_intro_scene.md` |
 | Pre-hole signpost | 12 | `$ABA5` `DrawPreHoleSignpost` | `prehole_signpost.md` |
 | Prize money | 12 | `$8F34` | `prize_money.md` |
+| Long drive and closest-to-the-pin contests | 13, 15, 2, 12 | bank 13 `$80E9` calls `$DA55` `PickRandomPar5AndPar3Holes` (`GolfGameMode` 1-2, RNG saved and restored around it); `$DA90` `InitHole` sets `HoleMatchStatus` (`$0103`) 1/2; bank 2 `$ADC7` judges player 1's first stroke (a roll, not a comparison with the field); bank 12 `$B884`/`$B88F` the pick-one-of-three prize scene at `$B897`, amounts from `MaybeRankSettingsTables` `$BD82`/`$BD9A` by `PlayerRank` (`$BD6A` is the hole in one's, from bank 13 `$836D`); bank 9 `$B073` banks the prize | `prehole_signpost.md`, `cutscene_sprites.md` |
 | Options | 11 | `$8B1B` `RunOptionsScreen` | |
 | Player stats | 9 | `$B519` `RunPlayerStatsScreen` | |
 | Choose clubs | 14 | `$AE14` `OpenChooseClubsScreen` | |
