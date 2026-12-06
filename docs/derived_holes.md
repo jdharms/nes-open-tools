@@ -140,7 +140,8 @@ live there. `golf-derive new` then:
 3. Takes the delta, rebuilds the hole from it and checks the two agree.
 4. Refuses a new version whose par is not its lineage's, and a hole identical to its base, to its lineage's newest version or to a hole
    of another lineage. An older version's content can be published again, which is how
-   a version is undone ([catalog.md](catalog.md)); a withdrawn version's cannot.
+   a version is undone ([catalog.md](catalog.md)), and a withdrawn entry's can, under any
+   lineage (ADR 0045).
 5. Runs every transform over the hole (`mirror@1`, and each seeded one with three seeds)
    and refuses the hole if one raises. A transform's output is not checked or pinned:
    a seed stores its holes as built (ADR 0021, ADR 0024).

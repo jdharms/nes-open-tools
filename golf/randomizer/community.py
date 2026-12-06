@@ -136,9 +136,11 @@ def _prepare(
     hole_id = HoleId(lineage, (newest.id.version if newest else 0) + 1)
     for other in catalog:
         # an older version's content may come back as a new version, which is how a
-        # version is undone (docs/catalog.md); a withdrawn version's may not
-        restores = other.id.lineage == lineage and not other.withdrawn
-        if other.content_hash == digest and not restores:
+        # version is undone (docs/catalog.md), and a withdrawn entry's may come back
+        # under any lineage, which is how a hole is renamed (ADR 0045)
+        if other.withdrawn or other.id.lineage == lineage:
+            continue
+        if other.content_hash == digest:
             raise PublishError(f"{lineage}: the hole is identical to {other.id}")
 
     published.metadata["hole"] = hole.metadata.get("hole", 1)
@@ -279,7 +281,8 @@ def community_entries(catalog: Catalog) -> list[CatalogEntry]:
 
 def withdraw_lineage(catalog: Catalog, lineage: str) -> Catalog:
     """The catalog with every version of a community lineage withdrawn, for a takedown
-    (ADR 0040). No new seed draws it again; a seed that already holds it keeps it. Raises
+    (ADR 0040) or an editorial reason (ADR 0045). No new seed draws it again; a seed
+    that already holds it keeps it. Raises
     PublishError for a lineage with no community entries or none left to withdraw."""
     versions = [entry for entry in catalog if entry.id.lineage == lineage]
     if not versions:

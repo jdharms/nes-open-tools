@@ -1,9 +1,19 @@
 {
-  "version": 12,
+  "version": 14,
   "holes": {
     "c0001/forced_carry": {
       "source": {
         "file": "community/c0001/forced_carry.json"
+      },
+      "content_hash": "acc2a54d52ee9eee581069591d47c59b96924134939de75b578f15c465d92c5e",
+      "par": 4,
+      "distance": 430,
+      "author": "c0001",
+      "withdrawn": true
+    },
+    "c0001/forced_layup": {
+      "source": {
+        "file": "community/c0001/forced_layup.json"
       },
       "content_hash": "acc2a54d52ee9eee581069591d47c59b96924134939de75b578f15c465d92c5e",
       "par": 4,

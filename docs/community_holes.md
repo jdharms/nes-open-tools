@@ -95,7 +95,8 @@ Publishing a hole:
 2. Refuses a hole no seed could be built with (`golf/formats/hole_check.py`, as
    `golf-derive` does) or that a transform cannot run on.
 3. Skips a hole whose content matches its lineage's newest version, and refuses one
-   identical to another lineage's hole.
+   identical to another lineage's live hole; a withdrawn hole's content may be published
+   again (ADR 0045).
 4. Otherwise makes the lineage's next version: `community/<owner>/<slug>.json`, or
    `<slug>@<version>.json` after the first, next to the index. A file there is never
    overwritten.
@@ -178,11 +179,27 @@ To change it later, edit the working copy and run `hole` again: a changed hole i
 
 ### Withdrawing
 
-When a contributor asks for a hole to be taken down, `golf-community withdraw
-<owner>/<slug>` marks every version of its lineage withdrawn and bumps the index version.
-No new seed draws it again, and its content cannot be published again; a seed that
-already holds it keeps it (ADR 0040). A new hole is rolled off too, with `golf-community
-new remove`. Commit the index and release the site.
+When a contributor asks for a hole to be taken down (ADR 0040), or for an editorial
+reason (ADR 0045), `golf-community withdraw <owner>/<slug>` marks every version of its
+lineage withdrawn and bumps the index version. No new seed draws it again; a seed that
+already holds it keeps it, and shows the lineage's display name as curation gives it. A
+new hole is rolled off too, with `golf-community new remove`. Commit the index and
+release the site.
+
+A withdrawn hole's content may be published again, under its own lineage or another, so
+a later version can bring the lineage back. A hole is renamed that way, in one commit:
+
+```bash
+golf-community withdraw <owner>/<old_slug>
+golf-community new remove <owner>/<old_slug>      # if it was new
+git mv courses/community/<owner>/<old_slug>.json courses/community/<owner>/<new_slug>.json
+golf-community hole courses/community/<owner>/<new_slug>.json <owner>/<new_slug>
+golf-curate name <owner>/<new_slug> "<Name>"
+golf-community new add <owner>/<new_slug>         # if it was new
+```
+
+The old lineage keeps its curation, and stays free for a different hole as its next
+version.
 
 ### New holes
 

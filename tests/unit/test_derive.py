@@ -271,20 +271,28 @@ def test_an_older_versions_content_can_come_back_as_a_new_version(published):
     assert restored.delta == first.delta
 
 
-def test_a_withdrawn_versions_content_cannot_come_back(published):
-    store, index, curation, _ = published
+def test_a_withdrawn_versions_content_can_come_back(published):
+    _, index, curation, first = published
     data = json.loads(index.read_text())
     data["holes"][LINEAGE]["withdrawn"] = True
     index.write_text(json.dumps(data))
-    with pytest.raises(DeriveError, match=f"identical to {LINEAGE}"):
-        derive_again(published, short_hole())
-    hole = short_hole()
-    hole.metadata["distance"] = 200
-    derive_again(published, hole).write(index, curation)
-    hole.metadata["distance"] = 210
-    derive_again(published, hole).write(index, curation)
-    with pytest.raises(DeriveError, match=f"identical to {LINEAGE}"):
-        derive_again(published, short_hole())
+    # under another lineage, which is how a hole is renamed (ADR 0045)
+    renamed = derive_again(published, short_hole(), "jdharms/renamed")
+    assert renamed.entry.content_hash == first.entry.content_hash
+    # or as its own lineage's next version
+    restored = derive_again(published, short_hole())
+    assert restored.entry.id == HoleId(LINEAGE, 2)
+    assert restored.entry.content_hash == first.entry.content_hash
+
+
+def test_a_renamed_holes_content_is_refused_a_third_lineage(published):
+    _, index, curation, _ = published
+    data = json.loads(index.read_text())
+    data["holes"][LINEAGE]["withdrawn"] = True
+    index.write_text(json.dumps(data))
+    derive_again(published, short_hole(), "jdharms/renamed").write(index, curation)
+    with pytest.raises(DeriveError, match="identical to jdharms/renamed"):
+        derive_again(published, short_hole(), "jdharms/copy")
 
 
 def test_the_checks_a_build_makes_refuse_the_hole(published, monkeypatch):

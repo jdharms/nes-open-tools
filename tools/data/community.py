@@ -10,7 +10,8 @@ the registry, data/catalog/authors.json (ADR 0041).
 
   hole      publish one hole under its author, <author>/<slug>
   course    publish a community course's folder of 18 holes as <course>/01-18
-  withdraw  withdraw every version of a community hole, at its author's request
+  withdraw  withdraw every version of a community hole, at its author's request or
+            for an editorial reason (ADR 0045)
   new       list, add or roll off the new holes: the community holes tagged new, which
             the new_min rule counts, with the date each was added (ADR 0042)
   check     every community hole loads to its hash, takes every transform, credits a

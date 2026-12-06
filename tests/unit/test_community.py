@@ -343,10 +343,25 @@ class TestWithdraw:
         assert LINEAGE not in withdrawn.newest()
         assert withdrawn.version == catalog.version + 1
 
-    def test_the_withdrawn_content_cannot_come_back(self, index):
+    def test_the_withdrawn_content_may_come_back_as_the_next_version(self, index):
         withdraw_lineage(publish(index, hole()), LINEAGE).save(index)
-        with pytest.raises(PublishError, match="identical to"):
-            publish(index, hole())
+        catalog = publish(index, hole())
+        assert catalog[LINEAGE].withdrawn
+        assert catalog.newest()[LINEAGE].id == HoleId(LINEAGE, 2)
+
+    def test_the_withdrawn_content_may_be_published_under_another_lineage(self, index):
+        renamed = f"{AUTHOR}/island_layup"
+        withdraw_lineage(publish(index, hole()), LINEAGE).save(index)
+        catalog = publish(index, hole(), renamed)
+        assert catalog[renamed].content_hash == catalog[LINEAGE].content_hash
+        assert LINEAGE not in catalog.newest()
+        assert renamed in catalog.newest()
+
+    def test_the_renamed_content_is_still_refused_a_third_lineage(self, index):
+        withdraw_lineage(publish(index, hole()), LINEAGE).save(index)
+        publish(index, hole(), f"{AUTHOR}/island_layup")
+        with pytest.raises(PublishError, match="identical to pinesfan/island_layup"):
+            publish(index, hole(), f"{AUTHOR}/twin")
 
     def test_refuses_a_lineage_already_withdrawn(self, index):
         catalog = withdraw_lineage(publish(index, hole()), LINEAGE)

@@ -1,5 +1,6 @@
 {
-  "c0001/forced_carry": {"tags": ["new"], "display_name": "Forced Carry"},
+  "c0001/forced_carry": {"display_name": "Forced Carry"},
+  "c0001/forced_layup": {"tags": ["new"], "display_name": "Forced Layup"},
   "c0002/the_dog": {"tags": ["new"], "display_name": "The Dog"},
   "c0003/echo_falls_14": {"tags": ["new"], "display_name": "Echo Falls 14"},
   "c0004/big_water": {"tags": ["new"], "display_name": "Big Water"},

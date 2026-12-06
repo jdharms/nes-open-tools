@@ -152,8 +152,15 @@ The same steps, with these differences:
   result is `<lineage>@2`. To revert a bad version, put the earlier content back in the
   working copy and publish it, which makes the next version. A change to `author` alone
   corrects the entry in place, with no new version.
-- **A withdrawal**, when a contributor asks: `uv run golf-community withdraw <lineage>
-  --dry-run`, then without `--dry-run` once jdharms says. It withdraws every version of
-  the lineage; seeds that already hold it keep it (ADR 0040). If it is new, roll it off
-  too (`golf-community new remove`), which `check` would otherwise report. Then steps
-  8-10, and step 7's par count, since a withdrawal can leave too few new holes.
+- **A withdrawal**, when a contributor asks (ADR 0040) or jdharms withdraws a hole for
+  an editorial reason (ADR 0045): `uv run golf-community withdraw <lineage> --dry-run`,
+  then without `--dry-run` once jdharms says. It withdraws every version of the lineage;
+  seeds that already hold it keep it. If it is new, roll it off too (`golf-community new
+  remove`), which `check` would otherwise report. Then steps 8-10, and step 7's par
+  count, since a withdrawal can leave too few new holes. A withdrawn hole's content may
+  be published again, so a later version can bring the lineage back.
+- **A rename**, when a slug is wrong: withdraw the old lineage as above, `git mv` the
+  working copy to the new slug, and publish, name and (if the old one was new) mark it
+  new as steps 4-7 do, all in one commit (`docs/community_holes.md`, "Withdrawing").
+  Leave the old lineage's curation alone unless jdharms says otherwise; it stays free
+  for a different hole as its next version.

@@ -100,7 +100,7 @@ def test_prewarm_fills_the_caches_for_each_entry(catalog, curation, tmp_path):
 
 def test_prewarm_skips_withdrawn_holes_by_default(catalog, curation, tmp_path):
     seeds = prewarmer(catalog, curation, tmp_path)
-    first, second = list(catalog)[:2]
+    first, second = [entry for entry in catalog if entry.live][:2]
     seeds.catalog = [first, replace(second, withdrawn=True)]  # type: ignore[assignment]
     assert seeds.prewarm(threading.Event(), pause=0) == 1
 

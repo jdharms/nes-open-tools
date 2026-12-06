@@ -242,11 +242,10 @@ def derive(
         raise DeriveError("the delta does not rebuild the edited hole")
     for other in catalog:
         # an older version's content may come back as a new version, which is how a
-        # version is undone (docs/catalog.md); a withdrawn version's may not
-        restores = (
-            other.id.lineage == lineage
-            and other.id.version < hole_id.version - 1
-            and not other.withdrawn
+        # version is undone (docs/catalog.md), and a withdrawn entry's may come back
+        # under any lineage (ADR 0045)
+        restores = other.withdrawn or (
+            other.id.lineage == lineage and other.id.version < hole_id.version - 1
         )
         if other.content_hash == digest and not restores:
             raise DeriveError(f"the edited hole is identical to {other.id}")
