@@ -763,7 +763,7 @@ later net result.
 
 | Question | Leaning |
 |----------|---------|
-| A daily's settings: course mode, transforms, wind, club rules | A request per weekday, as in The week: an arc from Monday to Saturday, Casual Friday's par 3s, and Sunday Classic as the one day that needs only the US ROM |
+| A daily's settings: course mode, transforms, wind, club rules | A request per weekday, as in The week: an arc from Monday to Saturday, Casual Friday's par 3s, and Sunday Classic as the one day that always needs only the US ROM |
 | Calendar months or a rolling 30 days for records | Calendar months, per jdharms; to be tested |
 | The numbers | Set on the 2026-11-17 backtest (Setting the numbers); run again on a fresh database before launch, then left alone |
 | Whether a player's page is public | Undecided |

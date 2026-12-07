@@ -14,22 +14,24 @@
             "per_nine": 0
           }
         ],
-        "wind_speed_profile": {
+        "sources": {
           "one_of": [
             {
-              "weight": 1,
-              "value": "gentle"
+              "weight": 3,
+              "value": [
+                "nes_open_us",
+                "mario_open_jp"
+              ]
             },
             {
               "weight": 1,
-              "value": "vanilla"
-            },
-            {
-              "weight": 1,
-              "value": "moderate"
+              "value": [
+                "nes_open_us"
+              ]
             }
           ]
         },
+        "wind_speed_profile": "gentle",
         "mirror_chance": 50,
         "hazard_chance": 50
       }
@@ -78,26 +80,7 @@
             "per_nine": 1
           }
         ],
-        "wind_speed_profile": {
-          "one_of": [
-            {
-              "weight": 1,
-              "value": "storm_rolling_in"
-            },
-            {
-              "weight": 1,
-              "value": "storm_passing"
-            },
-            {
-              "weight": 1,
-              "value": "dying_wind"
-            },
-            {
-              "weight": 1,
-              "value": "back_nine_pressure"
-            }
-          ]
-        },
+        "wind_speed_profile": "strong",
         "mirror_chance": 50,
         "hazard_chance": 50
       }
@@ -120,11 +103,11 @@
           "one_of": [
             {
               "weight": 1,
-              "value": "strong"
+              "value": "back_nine_pressure"
             },
             {
               "weight": 1,
-              "value": "back_nine_pressure"
+              "value": "storm_rolling_in"
             }
           ]
         },
@@ -256,30 +239,15 @@
         "name": "Saturday Showdown"
       },
       "request": {
-        "constraints": {
-          "one_of": [
-            {
-              "weight": 1,
-              "value": [
-                {
-                  "rule": "natural_par"
-                },
-                {
-                  "rule": "expert_cap",
-                  "per_nine": 2
-                }
-              ]
-            },
-            {
-              "weight": 1,
-              "value": [
-                {
-                  "rule": "natural_par"
-                }
-              ]
-            }
-          ]
-        },
+        "constraints": [
+          {
+            "rule": "natural_par"
+          },
+          {
+            "rule": "expert_cap",
+            "per_nine": 2
+          }
+        ],
         "wind_speed_profile": "strong",
         "mirror_chance": 50,
         "hazard_chance": 50
