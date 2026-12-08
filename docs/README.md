@@ -11,6 +11,7 @@ One line per document. Command-line tools are indexed in the top-level `README.m
 | [randomizer_devplan.md](randomizer_devplan.md) | Randomizer site architecture, data model, routes and the ordered development plan |
 | [planning/download_settings.md](planning/download_settings.md) | Plan: saved download settings, the new SRAM option defaults and finish ABI 2 |
 | [planning/hosted_roms.md](planning/hosted_roms.md) | Plan: a host builds a seed's ROM for players who claim its slots from their phones |
+| [planning/majors.md](planning/majors.md) | Plan: gross stroke play as a daily format, and majors: four dailies open together, scored as 72-hole gross stroke play, with an opt-in main event; not built |
 | [planning/contest_holes.md](planning/contest_holes.md) | Plan: long drive and closest-to-the-pin contest holes in seeds, from the vanilla machinery to QR protocol 3 and the seed page; not built |
 | [planning/quick_test_rom.md](planning/quick_test_rom.md) | The editor's quick-test ROM, which boots one hole onto its tee in practice mode and loops there: how it works, what is left, and starting the ball anywhere |
 | [competitive/design.md](competitive/design.md) | Competitive play: the daily, handicaps from the hole model, formats, incentives and the backtest behind them |
