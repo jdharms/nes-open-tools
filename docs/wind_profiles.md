@@ -11,7 +11,7 @@ written into the ROM by the `wind_anchors` patch (`docs/seeded_wind.md`).
 
 Code: `golf/randomizer/wind.py` (the profiles), `golf/randomizer/generate.py` (where they
 are drawn), `golf/core/patches/wind_anchors.py` (the ROM table). Decisions: ADR 0017 (the
-table) and ADR 0018 (the profiles).
+table), ADR 0018 (the profiles) and ADR 0046 (the missing bands and the turning wind).
 
 ## Vanilla
 
@@ -36,7 +36,7 @@ within its band.
 
 ### Intensity
 
-Every speed profile but `vanilla` and `moderate` is an intensity for each hole, a number
+Every speed profile but `vanilla`, `moderate` and the missing bands is an intensity for each hole, a number
 *t* from 0 to 1. The hole draws its band with these odds, then an anchor within it:
 
 | Band | Odds | At 0 | At 1/4 | At 1/2 | At 3/4 | At 1 |
@@ -56,6 +56,7 @@ the last gentle one, and a strong hole can be followed by a moderate one.
 | `gentle` | 0 |
 | `moderate` | None: the moderate band on every hole |
 | `strong` | 1 |
+| `no_gentle`, `no_moderate`, `no_strong` | None: vanilla without that band (below) |
 | `storm_rolling_in` | 0 until the storm arrives, 1/5, 2/5, 3/5 and 4/5 over the four holes it takes, then 1 |
 | `dying_wind` | `storm_rolling_in` reversed: 1 until the wind starts to drop, four holes falling, then 0 |
 | `storm_passing` | A storm that arrives over four holes, holds at 1 for three, and clears over four; 0 elsewhere |
@@ -76,6 +77,21 @@ On a four-hole ramp the first hole is gentle 64% of the time and the last strong
 so the turn is quick but not clean, and the moderate band takes about one and a half
 of a storm's holes. A rolling-in round is otherwise about half gentle and half strong.
 
+### Missing a band
+
+`no_gentle`, `no_moderate` and `no_strong` play as vanilla without one band. A hole keeps
+the anchor its wind seed deals unless it is in the missing band, and is then dealt
+again at the game's own odds over the anchors left: 1 in 16 for each of 0-2 and 8-10,
+2 in 16 for each of 3-7 (`docs/wind.md`, **Hole anchors**). That is the same as rolling
+until the anchor misses the band, and gives these band odds:
+
+| `wind_speed_profile` | Gentle | Moderate | Strong |
+|---|---|---|---|
+| `vanilla` | 5/16 | 7/16 | 4/16 |
+| `no_gentle` | - | 7/11 | 4/11 |
+| `no_moderate` | 5/9 | - | 4/9 |
+| `no_strong` | 5/12 | 7/12 | - |
+
 ## Direction
 
 A direction is one of 16 steps of `$10` clockwise from `$00`, the way the wind blows.
@@ -94,6 +110,15 @@ eighth.
 | `headwind_out` | `$80`, a headwind | `$00`, a tailwind |
 | `tailwind_out` | `$00`, a tailwind | `$80`, a headwind |
 
+### A turning wind
+
+`veering` and `backing` take no cone. The 1st hole's direction is drawn from all 16,
+and each hole after it turns one step from the one before, clockwise under `veering`
+and counterclockwise under `backing`. Two holes, drawn from the 2nd to the 18th and
+free to fall back to back, keep the direction of the hole before. Fifteen steps over
+seventeen changes take the round to every direction once, the held holes repeating
+one, so it ends a step short of where it began.
+
 ## How a seed draws them
 
 `generate` draws the directions from `stream(prng_seed, "wind_direction")` and the speeds
@@ -108,8 +133,8 @@ blows toward, with the top of the screen as north.
 
 ## Tests
 
-- `tests/unit/test_wind_profiles.py`: the bands, the intensity curves, the cones and
-  their weights.
+- `tests/unit/test_wind_profiles.py`: the bands, the intensity curves, the missing
+  bands and their odds, the cones and their weights, and the turning wind.
 - `tests/unit/test_wind_anchors.py` and `tests/integration/test_wind_anchors_rom.py`: the
   patch, and `InitHole` and `WindAdjustmentRoutine` run from the patched ROM under
   emulation for all 18 holes.

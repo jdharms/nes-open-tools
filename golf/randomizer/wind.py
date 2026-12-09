@@ -14,14 +14,20 @@ coupling between direction and speed included.
 game wraps a jittered speed of 10 or more: anchor 10 plays at 5 on half its swings and
 never above 9, while anchor 9 plays at 8-9 on five swings in eight.
 
-Every other speed profile is an *intensity* per hole, from 0 to 1. A hole draws its
+Most other speed profiles are an *intensity* per hole, from 0 to 1. A hole draws its
 band with odds (1-t)^2, 2t(1-t) and t^2 for gentle, moderate and strong, then an anchor
 uniformly within the band. Intensity 0 is always gentle and 1 always strong; between
 them the bands mix, so a ramp is noisy and need not rise hole by hole. A storm arrives
 or clears over `RAMP_HOLES` holes, at a point in the round drawn per seed.
 
+The `no_` profiles are vanilla without one band: a hole keeps the anchor its wind seed
+deals unless it falls in the missing band, and is then dealt again from the game's own
+odds over the anchors left, as if the game rolled until it missed that band.
+
 **Direction.** A cone is five neighboring directions drawn with weights 1, 2, 2, 2, 1,
-around a center.
+around a center. A turning wind takes no cone: it starts on a random direction and
+turns one step a hole, clockwise (veering) or counterclockwise (backing), except on
+`TURN_HOLDS` holes drawn from the 2nd to the 18th, which keep the last hole's.
 
 See docs/wind_profiles.md.
 """
@@ -43,11 +49,17 @@ STORM_ROLLING_IN = "storm_rolling_in"
 DYING_WIND = "dying_wind"
 STORM_PASSING = "storm_passing"
 BACK_NINE_PRESSURE = "back_nine_pressure"
+NO_GENTLE = "no_gentle"
+NO_MODERATE = "no_moderate"
+NO_STRONG = "no_strong"
 SPEED_PROFILES = (
     VANILLA,
     GENTLE,
     MODERATE,
     STRONG,
+    NO_GENTLE,
+    NO_MODERATE,
+    NO_STRONG,
     STORM_ROLLING_IN,
     DYING_WIND,
     STORM_PASSING,
@@ -60,6 +72,11 @@ BANDS: dict[str, tuple[int, ...]] = {
     MODERATE: (4, 5, 6, 10),
     STRONG: (7, 8, 9),
 }
+#: the band each `no_` profile leaves out
+MISSING_BAND = {NO_GENTLE: GENTLE, NO_MODERATE: MODERATE, NO_STRONG: STRONG}
+#: how often `InitHole` deals each speed anchor, in sixteenths: a nibble, with 11-15
+#: taken down to 3-7 (docs/wind.md, **Hole anchors**)
+VANILLA_SPEED_ODDS = (1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 1)
 #: holes a storm takes to arrive or clear, at intensities 1/5, 2/5, 3/5 and 4/5
 RAMP_HOLES = 4
 #: the holes a storm rolling in can start arriving on, as hole numbers
@@ -76,7 +93,17 @@ PREVAILING = "prevailing"
 OUT_AND_BACK = "out_and_back"
 HEADWIND_OUT = "headwind_out"
 TAILWIND_OUT = "tailwind_out"
-DIRECTION_PROFILES = (VANILLA, PREVAILING, OUT_AND_BACK, HEADWIND_OUT, TAILWIND_OUT)
+VEERING = "veering"
+BACKING = "backing"
+DIRECTION_PROFILES = (
+    VANILLA,
+    PREVAILING,
+    OUT_AND_BACK,
+    HEADWIND_OUT,
+    TAILWIND_OUT,
+    VEERING,
+    BACKING,
+)
 
 DIRECTION_STEP = 0x10
 DIRECTION_COUNT = 16
@@ -85,6 +112,10 @@ TAILWIND = 0x00
 HEADWIND = 0x80
 #: a cone's directions as steps from its center, each with its weight
 CONE = ((-2, 1), (-1, 2), (0, 2), (1, 2), (2, 1))
+#: the step a turning wind takes each hole: veering turns clockwise, backing counter
+TURN = {VEERING: 1, BACKING: -1}
+#: holes of a turning wind, never the 1st, that keep the direction of the hole before
+TURN_HOLDS = 2
 #: where each direction blows toward, with the top of the screen as north
 COMPASS = (
     "N",
@@ -174,6 +205,16 @@ def draw_speeds(profile: str, vanilla: Sequence[int], rng: random.Random) -> lis
         return list(vanilla)
     if profile == MODERATE:
         return [rng.choice(BANDS[MODERATE]) for _ in range(HOLES)]
+    if profile in MISSING_BAND:
+        missing = BANDS[MISSING_BAND[profile]]
+        odds = [
+            (anchor, weight)
+            for anchor, weight in enumerate(VANILLA_SPEED_ODDS)
+            if anchor not in missing
+        ]
+        return [
+            _weighted(rng, odds) if speed in missing else speed for speed in vanilla
+        ]
     speeds = []
     for intensity in intensities(profile, rng):
         band = _weighted(rng, list(zip(BANDS, band_weights(intensity), strict=True)))
@@ -186,6 +227,18 @@ def _cone(center: int, rng: random.Random) -> int:
     return (center + step * DIRECTION_STEP) % (DIRECTION_COUNT * DIRECTION_STEP)
 
 
+def _turning(step: int, rng: random.Random) -> list[int]:
+    """A wind turning `step` a hole from a random start, holding on `TURN_HOLDS` holes."""
+    direction = rng.randrange(DIRECTION_COUNT)
+    holds = set(rng.sample(range(1, HOLES), TURN_HOLDS))
+    directions = []
+    for hole in range(HOLES):
+        if hole and hole not in holds:
+            direction = (direction + step) % DIRECTION_COUNT
+        directions.append(direction * DIRECTION_STEP)
+    return directions
+
+
 def draw_directions(
     profile: str, vanilla: Sequence[int], rng: random.Random
 ) -> list[int]:
@@ -194,6 +247,8 @@ def draw_directions(
         raise ValueError(f"unknown wind direction profile {profile!r}")
     if profile == VANILLA:
         return list(vanilla)
+    if profile in TURN:
+        return _turning(TURN[profile], rng)
     if profile == HEADWIND_OUT:
         out = HEADWIND
     elif profile == TAILWIND_OUT:

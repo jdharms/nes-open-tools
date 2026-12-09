@@ -18,6 +18,18 @@ text = "Moderate"
 note = "plain: wind speed profile name; strong wind on every hole"
 text = "Strong"
 
+[wind.speed.no_gentle]
+note = "plain: wind speed profile name; as the unmodified game deals, but never light wind, so moderate and strong only"
+text = "Never Gentle"
+
+[wind.speed.no_moderate]
+note = "plain: wind speed profile name; as the unmodified game deals, but never moderate wind, so light and strong only"
+text = "Never Moderate"
+
+[wind.speed.no_strong]
+note = "plain: wind speed profile name; as the unmodified game deals, but never strong wind, so light and moderate only"
+text = "Never Strong"
+
 [wind.speed.storm_rolling_in]
 note = "plain: wind speed profile name; light for the first holes, building unevenly to strong by the last"
 text = "Storm rolling in"
@@ -53,3 +65,11 @@ text = "Headwind out"
 [wind.direction.tailwind_out]
 note = "plain: wind direction profile name; roughly a tailwind on the front nine and a headwind on the back"
 text = "Tailwind out"
+
+[wind.direction.veering]
+note = "plain: wind direction profile name; random start, turns one step clockwise each hole (two holes hold), round the whole compass"
+text = "Veering (clockwise)"
+
+[wind.direction.backing]
+note = "plain: wind direction profile name; random start, turns one step counterclockwise each hole (two holes hold), round the whole compass"
+text = "Backing (counterclockwise)"

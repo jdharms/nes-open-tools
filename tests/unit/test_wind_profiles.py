@@ -1,4 +1,4 @@
-"""Unit tests for the wind profiles: the bands, the intensity ramps and the cones."""
+"""Unit tests for the wind profiles: the bands, the ramps, the cones and the turns."""
 
 import random
 from collections import Counter
@@ -8,6 +8,7 @@ import pytest
 
 from golf.randomizer.wind import (
     BACK_NINE_PRESSURE,
+    BACKING,
     BANDS,
     DIRECTION_PROFILES,
     DYING_WIND,
@@ -15,6 +16,9 @@ from golf.randomizer.wind import (
     HEADWIND,
     HEADWIND_OUT,
     MODERATE,
+    NO_GENTLE,
+    NO_MODERATE,
+    NO_STRONG,
     ONSET_HOLES,
     OUT_AND_BACK,
     PEAK_HOLES,
@@ -26,6 +30,8 @@ from golf.randomizer.wind import (
     TAILWIND,
     TAILWIND_OUT,
     VANILLA,
+    VANILLA_SPEED_ODDS,
+    VEERING,
     band_weights,
     draw_directions,
     draw_speeds,
@@ -60,6 +66,9 @@ def test_the_profiles_a_seed_can_name():
         "gentle",
         "moderate",
         "strong",
+        "no_gentle",
+        "no_moderate",
+        "no_strong",
         "storm_rolling_in",
         "dying_wind",
         "storm_passing",
@@ -71,6 +80,8 @@ def test_the_profiles_a_seed_can_name():
         "out_and_back",
         "headwind_out",
         "tailwind_out",
+        "veering",
+        "backing",
     )
 
 
@@ -261,6 +272,68 @@ def test_a_cone_draws_its_ends_half_as_often_as_the_rest():
     assert set(steps) == {-2, -1, 0, 1, 2}
     for step, weight in [(-2, 1), (-1, 2), (0, 2), (1, 2), (2, 1)]:
         assert abs(steps[step] / total - weight / 8) < 0.02
+
+
+def test_the_vanilla_speed_odds_are_what_init_hole_deals_from_a_nibble():
+    """A nibble of 0-15, with 11-15 taken down to 3-7 (docs/wind.md)."""
+    dealt = Counter(nibble - 8 if nibble >= 11 else nibble for nibble in range(16))
+    assert tuple(dealt[anchor] for anchor in range(11)) == VANILLA_SPEED_ODDS
+
+
+@pytest.mark.parametrize(
+    ("profile", "missing"),
+    [(NO_GENTLE, GENTLE), (NO_MODERATE, MODERATE), (NO_STRONG, STRONG)],
+)
+def test_a_missing_band_keeps_every_other_dealt_anchor(profile, missing):
+    for seed in SEEDS:
+        drawn = speeds(profile, seed)
+        assert all(band_of(speed) != missing for speed in drawn)
+        for dealt, speed in zip(DEALT_SPEEDS, drawn, strict=True):
+            if band_of(dealt) != missing:
+                assert speed == dealt
+
+
+@pytest.mark.parametrize(
+    ("profile", "missing"),
+    [(NO_GENTLE, GENTLE), (NO_MODERATE, MODERATE), (NO_STRONG, STRONG)],
+)
+def test_a_missing_band_is_dealt_again_at_the_games_own_odds(profile, missing):
+    every_hole_missing = [BANDS[missing][0]] * 18
+    seen = Counter(
+        speed
+        for seed in range(400)
+        for speed in draw_speeds(profile, every_hole_missing, random.Random(seed))
+    )
+    total = sum(seen.values())
+    odds = {
+        anchor: weight
+        for anchor, weight in enumerate(VANILLA_SPEED_ODDS)
+        if band_of(anchor) != missing
+    }
+    assert set(seen) == set(odds)
+    scale = sum(odds.values())
+    for anchor, weight in odds.items():
+        assert abs(seen[anchor] / total - weight / scale) < 0.02
+
+
+@pytest.mark.parametrize(("profile", "step"), [(VEERING, 1), (BACKING, -1)])
+def test_a_turning_wind_steps_round_the_compass_holding_twice(profile, step):
+    starts, holds = set(), Counter()
+    for seed in SEEDS:
+        drawn = directions(profile, seed)
+        starts.add(drawn[0])
+        moves = [steps_from(b, a) for a, b in zip(drawn, drawn[1:], strict=False)]
+        assert sorted(moves) == sorted([0, 0] + [step] * 15)
+        holds.update(hole + 2 for hole, move in enumerate(moves) if move == 0)
+        # fifteen steps: every direction once, the two holds repeating their last
+        assert len(set(drawn)) == 16
+    assert len(starts) == 16
+    assert set(holds) == set(range(2, 19))
+    assert any(
+        directions(profile, seed)[hole] == directions(profile, seed)[hole + 2]
+        for seed in SEEDS
+        for hole in range(16)
+    ), "the two holds can fall back to back"
 
 
 def test_an_unknown_profile_is_refused():

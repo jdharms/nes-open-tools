@@ -77,7 +77,10 @@ for the course.
 
 * Vanilla: The base speed the game would have used without any patches
 beyond the seeding required to provide everyone the same conditions.
-* Gentle / Moderate / Strong: every hole will have an anchor in that category.
+* Gentle / Moderate / Strong: Every hole will have an anchor in that category.
+* Never Gentle / Never Moderate / Never Strong: Vanilla speeds, but if
+a speed in the named category is drawn, the speed is redrawn until it
+lands in an acceptable category.
 * Storm rolling in: Holes 1-5 will be gentle, and holes 14-18 will be
 strong.  The storm will "roll in" somewhere in between, over a handful
 of holes.
@@ -94,11 +97,12 @@ larger storm.
 
 ### Direction profiles
 
-In the non-vanilla options below, the directions are always somewhat
+In the non-vanilla options below, the directions are generally somewhat
 "loose".  If a tailwind needs to be picked as an anchor direction
 for a hole, a direction in a cone of five compass points, centered around
 due North, would be chosen.  The middle three directions are twice
-as likely to be chosen as the outer two directions.
+as likely to be chosen as the outer two directions.  Note that
+Veering and Backing do not use an uncertainty cone.
 
 * Vanilla: The base direction the game would have used without any
 patches beyond the seeding required to provide everyone the same
@@ -112,3 +116,8 @@ direction for the back nine.
 and a tailwind for the back nine.
 * Tailwind out: This is "Out and back" but with a tailwind for the front nine
 and a headwind for the back nine.
+* Veering (Clockwise): A random direction is chosen for hole 1. The wind
+shifts clockwise one "tick" per hole.  Two randomly chosen holes have no
+shift (there are 16 wind directions and 18 holes).
+* Backing (Counterclockwise): This is the same as Veering but for
+counterclockwise.

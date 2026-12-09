@@ -6,6 +6,9 @@
   {%- if profile == "gentle" -%}{{ t_plain("wind.speed.gentle") }}
   {%- elif profile == "moderate" -%}{{ t_plain("wind.speed.moderate") }}
   {%- elif profile == "strong" -%}{{ t_plain("wind.speed.strong") }}
+  {%- elif profile == "no_gentle" -%}{{ t_plain("wind.speed.no_gentle") }}
+  {%- elif profile == "no_moderate" -%}{{ t_plain("wind.speed.no_moderate") }}
+  {%- elif profile == "no_strong" -%}{{ t_plain("wind.speed.no_strong") }}
   {%- elif profile == "storm_rolling_in" -%}{{ t_plain("wind.speed.storm_rolling_in") }}
   {%- elif profile == "dying_wind" -%}{{ t_plain("wind.speed.dying_wind") }}
   {%- elif profile == "storm_passing" -%}{{ t_plain("wind.speed.storm_passing") }}
@@ -21,6 +24,8 @@
   {%- elif profile == "out_and_back" -%}{{ t_plain("wind.direction.out_and_back") }}
   {%- elif profile == "headwind_out" -%}{{ t_plain("wind.direction.headwind_out") }}
   {%- elif profile == "tailwind_out" -%}{{ t_plain("wind.direction.tailwind_out") }}
+  {%- elif profile == "veering" -%}{{ t_plain("wind.direction.veering") }}
+  {%- elif profile == "backing" -%}{{ t_plain("wind.direction.backing") }}
   {%- elif profile == "vanilla" -%}{{ t_plain("wind.direction.vanilla") }}
     {#- a stored seed's profile this release no longer has shows by name -#}
   {%- else -%}{{ profile }}
