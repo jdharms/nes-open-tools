@@ -10,6 +10,9 @@ loose holes are one entry per credited author, each hole by its curation display
 and carrying its lineage's slug, which the rangefinder's permalink uses in place of the
 hole's number, since adding a hole renumbers its author's others. Neither shows a stroke
 index. See docs/community_holes.md.
+
+A vanilla course also carries the id of the ROM it comes from, which Stream Mode
+(`docs/stream_mode.md`) names the game by.
 """
 
 import json
@@ -19,6 +22,8 @@ from typing import Any
 from golf.randomizer.authors import Authors
 from golf.randomizer.catalog import (
     COMMUNITY,
+    JP_ROM,
+    US_ROM,
     Catalog,
     CatalogEntry,
     HoleStore,
@@ -26,7 +31,13 @@ from golf.randomizer.catalog import (
 )
 from golf.randomizer.curation import CurationSnapshot
 from golf.rendering.hole_renders import HoleRenders
-from golf.rendering.rangefinder import METADATA, PINS, RENDER_VERSION
+from golf.rendering.rangefinder import (
+    MARIO_OPEN_GROUP,
+    METADATA,
+    NES_OPEN_GROUP,
+    PINS,
+    RENDER_VERSION,
+)
 
 from .static_files import VERSION_PARAM
 
@@ -36,6 +47,8 @@ COMMUNITY_GROUP = "community"
 #: a community course's and an author's ids in the metadata, which a permalink carries
 COURSE_PREFIX = "community-course-"
 AUTHOR_PREFIX = "community-author-"
+#: the ROM each vanilla group's courses come from
+GROUP_ROMS = {NES_OPEN_GROUP: US_ROM, MARIO_OPEN_GROUP: JP_ROM}
 
 
 def vanilla_courses(rangefinder_dir: Path, data_url: str) -> dict[str, Any]:
@@ -46,6 +59,7 @@ def vanilla_courses(rangefinder_dir: Path, data_url: str) -> dict[str, Any]:
         return {}
     courses = json.loads(path.read_text())["courses"]
     for course in courses.values():
+        course["rom"] = GROUP_ROMS[course["group"]]
         for hole in course["holes"]:
             hole["image"] = f"{data_url}/{hole['image']}"
             hole["green_image"] = f"{data_url}/{hole['green_image']}"

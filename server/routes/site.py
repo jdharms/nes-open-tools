@@ -19,6 +19,14 @@ from ..strings import Strings
 ROM_SCRIPT_STRINGS = "rom.status"
 #: the catalog prefix whose strings the rangefinder page embeds for its modules
 RANGEFINDER_SCRIPT_STRINGS = "rangefinder.script"
+#: the catalog prefix Stream Mode's script reads (`rangefinder/stream.js`)
+STREAM_SCRIPT_STRINGS = "stream.script"
+#: Stream Mode's window for the rangefinder; a yardage book's is its own path plus this
+RANGEFINDER_STREAM_URL = "/rangefinder/stream"
+#: Stream Mode's settings window, one for every Stream Mode window, as the settings are
+#: the browser's
+STREAM_SETTINGS_URL = "/rangefinder/stream/settings"
+STREAM_SUFFIX = "/stream"
 #: where the rangefinder's renders (`Config.rangefinder_dir`) are served
 RANGEFINDER_DATA_URL = "/rangefinder-data"
 #: the rangefinder's metadata: the vanilla renders' and the community holes'
@@ -116,8 +124,32 @@ def site_router(templates: Jinja2Templates, pages: PageCatalog) -> APIRouter:
             {
                 "page": "rangefinder",
                 "metadata_url": RANGEFINDER_METADATA_URL,
+                "stream_url": RANGEFINDER_STREAM_URL,
                 "rangefinder_strings": strings.for_script(RANGEFINDER_SCRIPT_STRINGS),
             },
+        )
+
+    @router.get(RANGEFINDER_STREAM_URL, response_class=HTMLResponse)
+    def rangefinder_stream(request: Request):
+        strings: Strings = request.app.state.strings
+        return templates.TemplateResponse(
+            request,
+            "stream.html",
+            {
+                "metadata_url": RANGEFINDER_METADATA_URL,
+                "settings_url": STREAM_SETTINGS_URL,
+                "book": False,
+                "stream_strings": strings.for_script(STREAM_SCRIPT_STRINGS),
+            },
+        )
+
+    @router.get(STREAM_SETTINGS_URL, response_class=HTMLResponse)
+    def stream_settings(request: Request):
+        strings: Strings = request.app.state.strings
+        return templates.TemplateResponse(
+            request,
+            "stream_settings.html",
+            {"stream_strings": strings.for_script(STREAM_SCRIPT_STRINGS)},
         )
 
     @router.get(RANGEFINDER_METADATA_URL)
