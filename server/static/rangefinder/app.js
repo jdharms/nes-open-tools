@@ -1,6 +1,7 @@
 import { GreenModal } from "./green-modal.js";
 import { MeasurementState } from "./measure.js";
 import { OverlayRenderer } from "./renderer.js";
+import { loadSettings } from "./settings.js";
 import { makeT } from "./strings.js";
 import { UIController } from "./ui.js";
 
@@ -70,6 +71,10 @@ function locationFromUrl(metadata) {
   return { courseId, holeNumber: hole.number };
 }
 
+// Stream Mode's window: its name, so each click reuses it. It opens at the size its
+// settings saved it at (settings.js).
+const STREAM_WINDOW = "nes-open-stream";
+
 // A yardage book is one course, which its path already names.
 const isBook = root.dataset.kind === "book";
 
@@ -136,6 +141,14 @@ async function initialize() {
         console.warn("Could not copy rangefinder permalink", error);
         status.textContent = text.permalinkFailed();
       }
+    });
+    // Stream Mode opens at the hole shown, which the address already names, in one
+    // window that a second click brings back rather than opening another.
+    document.getElementById("stream-mode").addEventListener("click", () => {
+      const url = new URL(root.dataset.streamUrl, document.baseURI);
+      url.search = window.location.search;
+      const { width, height } = loadSettings().window;
+      window.open(url, STREAM_WINDOW, `popup,width=${width},height=${height}`);
     });
     document.addEventListener("keydown", (event) => {
       if (greenModal.isOpen) {

@@ -54,7 +54,13 @@ from .common import (
     saved_settings,
     set_download_cookie,
 )
-from .site import RANGEFINDER_DATA_URL, RANGEFINDER_SCRIPT_STRINGS
+from .site import (
+    RANGEFINDER_DATA_URL,
+    RANGEFINDER_SCRIPT_STRINGS,
+    STREAM_SCRIPT_STRINGS,
+    STREAM_SETTINGS_URL,
+    STREAM_SUFFIX,
+)
 
 #: the catalog prefix whose strings the seed page embeds for download.js
 DOWNLOAD_SCRIPT_STRINGS = "seed.download.status"
@@ -290,9 +296,15 @@ def seed_router(templates: Jinja2Templates, mystery_seeds: bool = False) -> APIR
         if row is None:
             raise not_found()
         sample: Sample = request.state.sample
+        builder: SeedBuilder = request.app.state.builder
         with sample.phase("render"):
             book = yardage_book(
-                db, row, request.app.state.renders, RANGEFINDER_DATA_URL
+                db,
+                row,
+                request.app.state.renders,
+                RANGEFINDER_DATA_URL,
+                builder.curation,
+                builder.authors,
             )
         return JSONResponse(book, headers={"Cache-Control": "no-cache"})
 
@@ -310,7 +322,25 @@ def seed_router(templates: Jinja2Templates, mystery_seeds: bool = False) -> APIR
                 "seed_id": row.id,
                 "magic_words": row.manifest.course.magic_words,
                 "metadata_url": f"/h/{row.id}/book.json",
+                "stream_url": f"/h/{row.id}/book{STREAM_SUFFIX}",
                 "rangefinder_strings": strings.for_script(RANGEFINDER_SCRIPT_STRINGS),
+            },
+        )
+
+    @router.get("/h/{seed_id}/book" + STREAM_SUFFIX, response_class=HTMLResponse)
+    def seed_book_stream(request: Request, seed_id: str):
+        row = load_seed(request.app.state.db, seed_id)
+        if row is None:
+            raise not_found()
+        strings: Strings = request.app.state.strings
+        return templates.TemplateResponse(
+            request,
+            "stream.html",
+            {
+                "metadata_url": f"/h/{row.id}/book.json",
+                "settings_url": STREAM_SETTINGS_URL,
+                "book": True,
+                "stream_strings": strings.for_script(STREAM_SCRIPT_STRINGS),
             },
         )
 

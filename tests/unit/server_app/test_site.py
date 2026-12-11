@@ -44,6 +44,42 @@ def test_rangefinder_page_embeds_its_assets_and_script_strings(unwritten_client)
         r'src="/static/rangefinder/app\.js\?v=[0-9a-f]{12}"', response.text
     )
     assert '"rangefinder.script.distance": null' in response.text
+    assert 'data-stream-url="/rangefinder/stream"' in response.text
+    assert 'id="stream-mode"' in response.text
+
+
+def test_stream_mode_is_the_rangefinder_alone_in_its_own_window(unwritten_client):
+    response = unwritten_client.get("/rangefinder/stream")
+    assert response.status_code == 200
+    page = response.text
+    assert 'data-kind="catalog"' in page
+    assert 'data-metadata-url="/rangefinder/metadata.json"' in page
+    assert re.search(r'src="/static/rangefinder/stream\.js\?v=[0-9a-f]{12}"', page)
+    assert re.search(r'href="/static/rangefinder/stream\.css\?v=[0-9a-f]{12}"', page)
+    assert '"stream.script.total": null' in page
+    # nothing of the site around it: no nav, no Pico, no footer
+    assert "nav-links" not in page
+    assert "pico" not in page
+    assert "site-footer" not in page
+    # a book's tee-shot wind only
+    assert 'id="stream-wind-arrow"' not in page
+    # the cog that opens the settings window, and the X that closes the green
+    assert 'data-settings-url="/rangefinder/stream/settings"' in page
+    assert 'id="stream-settings-open"' in page
+    assert 'id="stream-green-close"' in page
+
+
+def test_stream_mode_settings_are_a_window_of_their_own(unwritten_client):
+    response = unwritten_client.get("/rangefinder/stream/settings")
+    assert response.status_code == 200
+    page = response.text
+    assert re.search(
+        r'src="/static/rangefinder/stream_settings\.js\?v=[0-9a-f]{12}"', page
+    )
+    assert '"stream.script.percent": null' in page
+    for control in ("stream-settings-save", "stream-settings-restore-yes"):
+        assert f'id="{control}"' in page
+    assert "nav-links" not in page
 
 
 def test_rangefinder_generated_assets_are_served(client, rangefinder_assets):
@@ -61,7 +97,10 @@ def test_the_rangefinder_metadata_serves_the_renders_by_absolute_path(
     response = client.get("/rangefinder/metadata.json")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-cache"
-    hole = response.json()["courses"]["japan"]["holes"][0]
+    course = response.json()["courses"]["japan"]
+    # the game Stream Mode names
+    assert course["rom"] == "nes_open_us"
+    hole = course["holes"][0]
     assert hole["image"] == "/rangefinder-data/images/japan/hole_01.png"
     assert client.get(hole["image"]).status_code == 200
 
