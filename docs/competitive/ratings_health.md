@@ -83,6 +83,15 @@ the same players' other rounds. Healthy is about 0. Each theme combines as A1 do
 warns beyond 1.5 strokes, and alerts beyond 3, either only when also beyond 2 standard
 errors on 2 or more days.
 
+Through the changeover to model version 2 (ADR 0039), A2 reads about 1 to 2 strokes
+below 0 on every day, and B1's residuals sit as far below their usual level. Seeds rated
+from 2026-12-04 on rate 1 to 2 strokes higher, as the learning curves make the
+reference holes easier, while a player's skill from elsewhere and index still rest
+mostly on differentials against the old ratings. The offset fades as each player's last
+10 dailies come onto seeds the new model rated: about 10 dailies for a regular, longer
+for one who plays rarely. It barely moves A1: a hole rated 0.08 strokes higher has a
+spread only about 0.02 larger.
+
 **A3. Rating drift** (phase 4). Each daily's stored course rating and slope against what
 the latest run rates its seed now. Healthy drift is small and of either sign; a mean
 drift of one sign across seeds (the wind term's creep of about a stroke in November) or
