@@ -21,6 +21,7 @@ Code: `server/yardage_book.py` (the book's metadata), `server/seeds.py` (the sto
 | Pin | `seed_holes.pin_index`, the pin the hole's wind seed deals |
 | Tee-shot wind | `tee_wind` in `server/yardage_book.py`: the first swing's direction and speed |
 | Stroke index | `seed_hole_ratings`, the ranking the seed's ROM scorecard shows; left off while the seed is unrated |
+| Source | `hole_source` in `server/yardage_book.py`: a vanilla hole's ROM, course and number, or any other's author and current display name, for Stream Mode's header (`docs/stream_mode.md`) |
 
 - **One pin.** The whole-hole image has the seed's pin drawn in, and the green view
   shows that pin's flag with no way to change it. A book is open while its round is

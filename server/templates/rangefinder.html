@@ -6,7 +6,7 @@
 {% block styles %}{{ viewer.styles() }}{% endblock %}
 
 {% block content %}
-  {% call viewer.viewer(metadata_url) %}
+  {% call viewer.viewer(metadata_url, stream_url) %}
     <hgroup>
       <h1>{{ t("rangefinder.heading") }}</h1>
       <p>{{ t("rangefinder.intro") }}</p>

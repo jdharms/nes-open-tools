@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+{# Stream Mode's settings, in a window of their own beside the Stream Mode window the cog
+   opened them from, so each change shows there as it is made (docs/stream_mode.md).
+   `rangefinder/stream_settings.js` saves every change to the browser's storage, which
+   the Stream Mode window follows; it reads `stream_strings`, the catalog's
+   `stream.script` entries. The save and restore controls show what they are doing
+   through data-state, as stream.css says. #}
+{# one color setting: its input, which stream_settings.js finds by data-color #}
+{% macro color_setting(name, label) %}
+  <div class="stream-setting">
+    <label for="stream-setting-{{ name }}">{{ label }}</label>
+    <input id="stream-setting-{{ name }}" type="color" data-color="{{ name }}">
+  </div>
+{% endmacro %}
+<html lang="en">
+
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{{ t_plain("stream.settings_title") }}</title>
+    <link rel="icon" href="{{ static_url('favicon.ico') }}" sizes="any">
+    <link rel="stylesheet" href="{{ static_url('rangefinder/stream.css') }}">
+  </head>
+
+  <body class="stream-settings-page">
+    <main id="stream-settings" class="stream-settings">
+      <div class="stream-settings-top">
+        <h1 id="stream-settings-heading">{{ t("stream.settings_heading") }}</h1>
+        <button id="stream-settings-close"
+                type="button"
+                class="stream-button"
+                aria-label="{{ t_plain('stream.settings_close') }}">X</button>
+      </div>
+
+      <h2>{{ t("stream.settings_sections") }}</h2>
+      <ol id="stream-sections" class="stream-sections">
+        <li data-section="header">
+          <label>
+            <input type="checkbox" data-show="header">
+            {{ t("stream.settings_section_header") }}
+          </label>
+          <button type="button"
+                  class="stream-button"
+                  data-move="-1"
+                  aria-label="{{ t_plain('stream.settings_move_up') }}">↑</button>
+          <button type="button"
+                  class="stream-button"
+                  data-move="1"
+                  aria-label="{{ t_plain('stream.settings_move_down') }}">↓</button>
+        </li>
+        <li data-section="hole">
+          <span>{{ t("stream.settings_section_hole") }}</span>
+          <button type="button"
+                  class="stream-button"
+                  data-move="-1"
+                  aria-label="{{ t_plain('stream.settings_move_up') }}">↑</button>
+          <button type="button"
+                  class="stream-button"
+                  data-move="1"
+                  aria-label="{{ t_plain('stream.settings_move_down') }}">↓</button>
+        </li>
+        <li data-section="total">
+          <label>
+            <input type="checkbox" data-show="total">
+            {{ t("stream.settings_section_total") }}
+          </label>
+          <button type="button"
+                  class="stream-button"
+                  data-move="-1"
+                  aria-label="{{ t_plain('stream.settings_move_up') }}">↑</button>
+          <button type="button"
+                  class="stream-button"
+                  data-move="1"
+                  aria-label="{{ t_plain('stream.settings_move_down') }}">↓</button>
+        </li>
+      </ol>
+      <label class="stream-setting-check">
+        <input type="checkbox" data-show="mapHole">
+        {{ t("stream.settings_map_hole") }}
+      </label>
+      <label class="stream-setting-check">
+        <input type="checkbox" data-show="mapTotal">
+        {{ t("stream.settings_map_total") }}
+      </label>
+
+      <h2>{{ t("stream.settings_buttons") }}</h2>
+      <label class="stream-setting-check">
+        <input type="checkbox" data-show="topButtons">
+        {{ t("stream.settings_top_buttons") }}
+      </label>
+      <div class="stream-setting">
+        <label for="stream-setting-top-buttons">{{ t("stream.settings_top_buttons_size") }}</label>
+        <input id="stream-setting-top-buttons"
+               type="range"
+               min="50"
+               max="200"
+               step="5"
+               data-setting="topButtons">
+        <output for="stream-setting-top-buttons" data-shows="topButtons"></output>
+      </div>
+      <label class="stream-setting-check">
+        <input type="checkbox" data-show="bottomButtons">
+        {{ t("stream.settings_bottom_buttons") }}
+      </label>
+      {# shown by stream.css only while the box above is unchecked #}
+      <p class="stream-settings-hint"
+         role="note">{{ t("stream.settings_bottom_buttons_hidden") }}</p>
+      <div class="stream-setting">
+        <label for="stream-setting-bottom-buttons">{{ t("stream.settings_bottom_buttons_size") }}</label>
+        <input id="stream-setting-bottom-buttons"
+               type="range"
+               min="50"
+               max="200"
+               step="5"
+               data-setting="bottomButtons">
+        <output for="stream-setting-bottom-buttons" data-shows="bottomButtons"></output>
+      </div>
+
+      <h2>{{ t("stream.settings_text") }}</h2>
+      <div class="stream-setting">
+        <label for="stream-setting-header-text">{{ t("stream.settings_header_text") }}</label>
+        <input id="stream-setting-header-text"
+               type="range"
+               min="50"
+               max="200"
+               step="5"
+               data-setting="headerText">
+        <output for="stream-setting-header-text" data-shows="headerText"></output>
+      </div>
+      <div class="stream-setting">
+        <label for="stream-setting-total-text">{{ t("stream.settings_total_text") }}</label>
+        <input id="stream-setting-total-text"
+               type="range"
+               min="50"
+               max="200"
+               step="5"
+               data-setting="totalText">
+        <output for="stream-setting-total-text" data-shows="totalText"></output>
+      </div>
+      <div class="stream-setting">
+        <label for="stream-setting-label-text">{{ t("stream.settings_label_text") }}</label>
+        <input id="stream-setting-label-text"
+               type="range"
+               min="8"
+               max="40"
+               step="2"
+               data-setting="labelText">
+        <output for="stream-setting-label-text" data-shows="labelText"></output>
+      </div>
+      <div class="stream-setting">
+        <label for="stream-setting-line">{{ t("stream.settings_line") }}</label>
+        <input id="stream-setting-line"
+               type="range"
+               min="2"
+               max="20"
+               step="1"
+               data-setting="line">
+        <output for="stream-setting-line" data-shows="line"></output>
+      </div>
+
+      <h2>{{ t("stream.settings_colors") }}</h2>
+      {{ color_setting("border", t("stream.settings_border_color")) }}
+      {{ color_setting("text", t("stream.settings_text_color")) }}
+      {{ color_setting("muted", t("stream.settings_muted_color")) }}
+      {{ color_setting("accent", t("stream.settings_accent_color")) }}
+      {{ color_setting("route", t("stream.settings_route_color")) }}
+      {{ color_setting("preview", t("stream.settings_preview_color")) }}
+      {{ color_setting("background", t("stream.settings_background_color")) }}
+
+      <div id="stream-settings-actions"
+           class="stream-settings-actions"
+           data-state="idle">
+        <div class="stream-settings-buttons">
+          <button id="stream-settings-save"
+                  type="button"
+                  class="stream-button">{{ t("stream.settings_save") }}</button>
+          <button id="stream-settings-restore"
+                  type="button"
+                  class="stream-button">{{ t("stream.settings_restore") }}</button>
+        </div>
+        <p class="stream-settings-saved"
+           role="status">{{ t("stream.settings_saved") }}</p>
+        <div class="stream-settings-confirm"
+             role="alertdialog"
+             aria-labelledby="stream-settings-confirm-text">
+          <p id="stream-settings-confirm-text">{{ t("stream.settings_restore_confirm") }}</p>
+          <div class="stream-settings-buttons">
+            <button id="stream-settings-restore-yes"
+                    type="button"
+                    class="stream-button">
+              {{ t("stream.settings_restore_yes") }}
+            </button>
+            <button id="stream-settings-restore-no" type="button" class="stream-button">
+              {{ t("stream.settings_restore_no") }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script id="stream-strings"
+            type="application/json">{{ stream_strings | tojson }}</script>
+    <script type="module"
+            src="{{ static_url('rangefinder/stream_settings.js') }}"></script>
+  </body>
+
+</html>

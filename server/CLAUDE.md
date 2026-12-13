@@ -23,11 +23,12 @@ in this package.
 - The routes are in `server/routes/`, one module per part of the URL space, each with a
   function that takes the app's `templates` and builds the `APIRouter` `create_app`
   includes:
-  - `server/routes/site.py` (`site_router`): `/`, `/rom`, `/rangefinder` and its
-    metadata, the Markdown pages under `/pages/`, `/favicon.ico` and `/healthz`
+  - `server/routes/site.py` (`site_router`): `/`, `/rom`, `/rangefinder` with its
+    metadata and Stream Mode window (`/rangefinder/stream`, and its settings window at
+    `/rangefinder/stream/settings`), the Markdown pages under `/pages/`, `/favicon.ico` and `/healthz`
   - `server/routes/seed_pages.py` (`seed_router`): `/generate`, `/mystery` (a seed from
     an uploaded request file, ADR 0016; not found unless `Config.mystery_seeds`) and `/h/<id>`, with its manifest, its IPS
-    download and its yardage book
+    download and its yardage book, with the book's Stream Mode window
   - `server/routes/round_pages.py` (`round_router`): `/s/<scan>`, `/r/<id>` and a daily
     match's card, `/r/<id>/vs/<other id>`
   - `server/routes/daily_pages.py` (`daily_router`): `/daily`, `/daily/<YYYY-MM-DD>` and
@@ -309,7 +310,12 @@ in this package.
   a count of rounds, since a chat keeps the card it first drew.
 - The rangefinder page and a seed's yardage book share one viewer: the macros in
   `server/templates/_rangefinder.html` and the modules in `server/static/rangefinder/`.
-  A change to either shows on both pages.
+  A change to either shows on both pages. Each opens Stream Mode
+  (`docs/stream_mode.md`): `stream.html`, a page that does not extend `base.html`, so
+  that nothing of the site shows on a stream, with its own script and stylesheet
+  (`rangefinder/stream.js`, `rangefinder/stream.css`) and the vendored Press Start 2P
+  font under `server/static/fonts/`. Its settings are another such page,
+  `stream_settings.html` with `rangefinder/stream_settings.js`.
 - Pico's file is minified onto one line; to read it, pretty-print it into the scratchpad
   with `uv run golf-biome format --stdin-file-path=pico.css < server/static/pico.green.min.css`.
 - `server/static/site.css` holds only rules Pico has no class for, and takes its colors
@@ -435,7 +441,7 @@ strings catalog.
 - The catalog is the TOML files under `server/strings/`: `common.toml` for the elements on
   every page (`base.html`), and one file per template named for it - `home.toml`,
   `rom.toml`, `generate.toml`, `mystery.toml`, `seed.toml`, `me.toml`, `not_found.toml`, `server_error.toml`, `sign_in_failed.toml`,
-  `round.toml`, `match.toml`, `scan_rejected.toml`, `round_voided.toml`, `yardage_book.toml`, `claim.toml`, `wind.toml` for the profile
+  `round.toml`, `match.toml`, `scan_rejected.toml`, `round_voided.toml`, `yardage_book.toml`, `stream.toml` (Stream Mode), `claim.toml`, `wind.toml` for the profile
   names `_wind.html`'s macros give both the generate form and the seed page, and
   `daily.toml` for the calendar of dailies. A daily's theme is not a string: its name
   and optional description are data in `golf/randomizer/data/daily_schedule.json`,

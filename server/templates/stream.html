@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+{# Stream Mode: the rangefinder's window for a stream to capture, one hole at a time,
+   with nothing of the site around it (docs/stream_mode.md). The rangefinder page and a
+   yardage book open it at the hole they show; `rangefinder/stream.js` reads the metadata
+   at `metadata_url` and `stream_strings`, the catalog's `stream.script` entries. Which
+   parts show follows the section's data-state and data-view, as stream.css says, and
+   the settings' choices (stream_settings.html, opened at `settings_url` by the cog or
+   Shift+S) are the section's data-show-* attributes and custom properties, and the help
+   box, shown by hovering the ? or by Shift+H, its data-help. #}
+<html lang="en">
+
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{{ t_plain("stream.title") }}</title>
+    <link rel="icon" href="{{ static_url('favicon.ico') }}" sizes="any">
+    <link rel="stylesheet" href="{{ static_url('rangefinder/stream.css') }}">
+  </head>
+
+  <body>
+    <section id="stream"
+             class="stream"
+             data-state="loading"
+             data-view="hole"
+             data-kind="{{ 'book' if book else 'catalog' }}"
+             data-metadata-url="{{ metadata_url }}"
+             data-settings-url="{{ settings_url }}">
+      <header class="stream-box stream-header">
+        <div class="stream-line">
+          <span id="stream-game"></span>
+          {% if book %}
+            <span class="stream-wind">
+              <span id="stream-wind-arrow" aria-hidden="true">↑</span>
+              <span id="stream-wind-text"></span>
+            </span>
+          {% endif %}
+        </div>
+        <div class="stream-numbers">
+          <span id="stream-hole" class="stream-hole-number"></span>
+          <span id="stream-par" class="stream-par"></span>
+          <span id="stream-length"></span>
+        </div>
+        <div id="stream-origin" class="stream-line"></div>
+      </header>
+
+      <div id="stream-view" class="stream-view">
+        <div id="stream-layer" class="stream-layer">
+          {# djlint:off H056 - the script sets src #}
+          <img id="stream-hole-image"
+               src=""
+               alt="{{ t_plain('stream.hole_image_alt') }}"
+               draggable="false">
+          {# djlint:on #}
+          <canvas id="stream-overlay"></canvas>
+        </div>
+
+        <p id="stream-map-hole" class="stream-map-hole"></p>
+
+        <p id="stream-map-total" class="stream-map-total"></p>
+
+        <div class="stream-corner">
+          <button id="stream-help-open"
+                  type="button"
+                  class="stream-button"
+                  aria-label="{{ t_plain('stream.help') }}"
+                  aria-describedby="stream-help-text"
+                  aria-keyshortcuts="Shift+H">?</button>
+          <button id="stream-settings-open"
+                  type="button"
+                  class="stream-button stream-cog"
+                  aria-label="{{ t_plain('stream.settings') }}"
+                  aria-keyshortcuts="Shift+S">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              {# a cog in square pixels: eight teeth round a ring with a hole #}
+              <path fill="currentColor" fill-rule="evenodd" d="M8 0h4v3h2V1h2v3h-1v1h3v2h-2v1h2v4h-2v1h2v2h-3v1h1v2h-2v-2h-2v3H8v-3H6v2H4v-2h1v-1H2v-2h2v-1H2V8h2V7H2V5h3V4H4V2h2v1h2zm0 6v1H7v1H6v4h1v1h1v1h4v-1h1v-1h1V8h-1V7h-1V6zm1 3h2v2H9z" />
+            </svg>
+          </button>
+        </div>
+        <p id="stream-help-text"
+           class="stream-tip"
+           role="tooltip">{{ t("stream.help_text") }}</p>
+
+        <div class="stream-green">
+          <h1>{{ t("stream.green_heading") }}</h1>
+          <div class="stream-green-frame">
+            <button id="stream-green-close"
+                    type="button"
+                    class="stream-button stream-green-close"
+                    aria-label="{{ t_plain('stream.green_close') }}">X</button>
+            {# djlint:off H056 - the script sets src #}
+            <img id="stream-green-image"
+                 src=""
+                 alt="{{ t_plain('stream.green_image_alt') }}">
+            <img id="stream-flag-image"
+                 src=""
+                 alt="{{ t_plain('stream.flag_image_alt') }}">
+            {# djlint:on #}
+          </div>
+          {# which pin shows, and how to change it, on a hole with several #}
+          <p id="stream-pin" class="stream-pin"></p>
+        </div>
+
+        <p class="stream-error" role="alert">{{ t("stream.load_error") }}</p>
+
+        <div class="stream-controls">
+          <div class="stream-control-row">
+            <button id="stream-previous"
+                    type="button"
+                    class="stream-button"
+                    aria-label="{{ t_plain('stream.previous_hole') }}">&lt;</button>
+            <button id="stream-next"
+                    type="button"
+                    class="stream-button"
+                    aria-label="{{ t_plain('stream.next_hole') }}">&gt;</button>
+            <button id="stream-green-view"
+                    type="button"
+                    class="stream-button">{{ t("stream.green_view") }}</button>
+            <button id="stream-hole-view"
+                    type="button"
+                    class="stream-button">{{ t("stream.hole_view") }}</button>
+            <button id="stream-clear"
+                    type="button"
+                    class="stream-button">{{ t("stream.clear") }}</button>
+          </div>
+          <div class="stream-control-row">
+            <button id="stream-zoom-out"
+                    type="button"
+                    class="stream-button"
+                    aria-label="{{ t_plain('stream.zoom_out') }}">-</button>
+            <output id="stream-zoom" class="stream-zoom"></output>
+            <button id="stream-zoom-in"
+                    type="button"
+                    class="stream-button"
+                    aria-label="{{ t_plain('stream.zoom_in') }}">+</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="stream-box stream-total">
+        <span class="stream-total-label">{{ t("stream.distance_label") }}</span>
+        <strong id="stream-total"></strong>
+      </footer>
+
+    </section>
+
+    <script id="stream-strings"
+            type="application/json">{{ stream_strings | tojson }}</script>
+    <script type="module" src="{{ static_url('rangefinder/stream.js') }}"></script>
+  </body>
+
+</html>

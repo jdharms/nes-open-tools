@@ -1,0 +1,293 @@
+# Player-visible text for Stream Mode, the rangefinder's window for streams
+# (stream.html). See server/CLAUDE.md.
+
+[stream.title]
+note = "plain: browser tab and window title of Stream Mode; the window shows one hole for a stream to capture"
+text = "Stream Mode"
+
+[stream.load_error]
+note = "shown in place of the hole when the window could not load the course"
+text = "Error Loading Course"
+
+[stream.previous_hole]
+note = "plain: accessible label for the < button that loads the previous hole"
+text = "Previous Hole"
+
+[stream.next_hole]
+note = "plain: accessible label for the > button that loads the next hole"
+text = "Next Hole"
+
+[stream.green_view]
+note = "button showing the current hole's green, close up"
+text = "Green"
+
+[stream.hole_view]
+note = "button going back from the green to the whole hole"
+text = "Hole"
+
+[stream.clear]
+note = "button removing every measurement point"
+text = "Clear"
+
+[stream.zoom_out]
+note = "plain: accessible label for the - button that zooms the hole out"
+text = "Zoom out"
+
+[stream.zoom_in]
+note = "plain: accessible label for the + button that zooms the hole in"
+text = "Zoom in"
+
+[stream.help]
+note = "plain: accessible label for the ? button; hovering it shows how to use the window"
+text = "Help"
+
+[stream.help_text]
+note = "box shown while hovering the ? button: the controls that are not obvious. Click adds a point, right-click clears them, the wheel scrolls up and down, Shift+wheel sideways, Ctrl+wheel zooms, Left and Right arrows change hole, G shows the green"
+text = "<span>Click to Place a Point</span><span>Right-Click to Clear</span><span>Left and Right Arrows to Change Holes</span><span>Mouse Wheel to Scroll Up and Down</span><span>Shift + Mouse Wheel to Scroll Left and Right</span><span>Ctrl + Mouse Wheel to Zoom</span><span>Shift+H for Help</span><span>Shift+S for Settings</span>"
+
+[stream.distance_label]
+note = "label beside the total of the measured route, at the window's foot"
+text = "Distance: "
+
+[stream.green_heading]
+note = "heading over the close-up of the green"
+text = "Green"
+
+[stream.hole_image_alt]
+note = "plain: alternative text for the map of the hole"
+text = "a map of a hole"
+
+[stream.green_image_alt]
+note = "plain: alternative text for the close-up of the green"
+text = "a map of the green"
+
+[stream.flag_image_alt]
+note = "plain: alternative text for the flag drawn over the green"
+text = "Flag"
+
+[stream.script.hole]
+note = "plain: the header's hole number, in playing order (a yardage book) or on its course; receives number"
+text = "Hole {number}"
+
+[stream.script.par]
+note = "plain: the hole's par, in the header; receives par"
+text = "Par {par}"
+
+[stream.script.length]
+note = "plain: the hole's length, in the header; receives distance in yards"
+text = "{distance}Y"
+
+[stream.script.game_nes_open]
+note = "plain: header line naming the game a vanilla hole comes from: NES Open Tournament Golf"
+text = "NES Open"
+
+[stream.script.game_mario_open]
+note = "plain: header line naming the game a vanilla hole comes from: Mario Open Golf, the Japanese release"
+text = "Mario Open"
+
+[stream.script.game_community]
+note = "plain: header line saying the hole was made by a community member, not taken from a game"
+text = "Community Hole"
+
+[stream.script.origin_course]
+note = "plain: header line naming where a hole sits on its own course, as in Japan 17; receives course (the course's name) and hole (its number there)"
+text = "{course} {hole}"
+
+[stream.script.origin_author]
+note = "plain: header line naming a community hole's author and the hole; receives author and name"
+text = "{author} - {name}"
+
+[stream.script.origin_author_unnamed]
+note = "plain: header line naming a community hole's author, for a hole with no name; receives author"
+text = "{author}"
+
+[stream.script.wind]
+note = "plain: wind of the hole's tee shot, in a yardage book, beside an arrow pointing the way it blows; receives speed (0-9, as the game shows it) and direction (a compass point such as NNE, north being up the map)"
+text = "{speed}MPH"
+
+[stream.script.segment]
+note = "plain: label on one measured leg of the route; receives distance in whole yards"
+text = "{distance}Y"
+
+[stream.script.total]
+note = "plain: the whole measured route, at the window's foot; receives distance in whole yards"
+text = "{distance}Y"
+
+[stream.script.total_empty]
+note = "plain: the total before two points have been placed"
+text = "--"
+
+[stream.script.zoom]
+note = "plain: the current zoom level, between the - and + buttons; receives level (2, 3 or 4)"
+text = "{level}x"
+
+[stream.green_close]
+note = "plain: accessible label for the X above the green's corner, which closes it and shows the whole hole again"
+text = "Close"
+
+[stream.settings]
+note = "plain: accessible label for the cog button in the window's corner, which opens the settings"
+text = "Settings"
+
+[stream.settings_heading]
+note = "heading of the settings box"
+text = "Settings"
+
+[stream.settings_close]
+note = "plain: accessible label for the X that closes the settings box"
+text = "Close"
+
+[stream.settings_sections]
+note = "subheading over the window's three parts, each of which can be moved up or down, and two hidden"
+text = "Containers"
+
+[stream.settings_section_header]
+note = "name of the top box with the game, hole number, par and yards, beside the checkbox that shows it"
+text = "Hole Info"
+
+[stream.settings_section_hole]
+note = "name of the map of the hole, which cannot be hidden"
+text = "Map"
+
+[stream.settings_section_total]
+note = "name of the box with the total distance measured, beside the checkbox that shows it"
+text = "Distance"
+
+[stream.settings_move_up]
+note = "plain: accessible label for the up arrow moving a part of the window above the one before it"
+text = "Move Container Up"
+
+[stream.settings_move_down]
+note = "plain: accessible label for the down arrow moving a part of the window below the one after it"
+text = "Move Container Down"
+
+[stream.settings_text]
+note = "subheading over the text size and line thickness sliders"
+text = "Text and Line Settings"
+
+[stream.settings_header_text]
+note = "label of the slider sizing the top box's text"
+text = "Info Text Size"
+
+[stream.settings_total_text]
+note = "label of the slider sizing the total distance box's text"
+text = "Distance Text Size"
+
+[stream.settings_label_text]
+note = "label of the slider sizing the yards written on each measured leg"
+text = "Line Yardage Size"
+
+[stream.settings_line]
+note = "label of the slider setting how thick the measured route is drawn"
+text = "Line Thickness"
+
+[stream.settings_colors]
+note = "subheading over the color pickers"
+text = "Colors"
+
+[stream.settings_border_color]
+note = "label of the color picker for the boxes' and frame's borders"
+text = "Border Color"
+
+[stream.settings_text_color]
+note = "label of the color picker for the main text: hole number, yards, total"
+text = "Main Text Color"
+
+[stream.settings_muted_color]
+note = "label of the color picker for the quieter text: the game, the hole's origin, the total's label"
+text = "Small Text Color"
+
+[stream.settings_accent_color]
+note = "label of the color picker for the par"
+text = "Par Text Color"
+
+[stream.settings_route_color]
+note = "label of the color picker for the measured route and its labels"
+text = "Line Color"
+
+[stream.settings_preview_color]
+note = "label of the color picker for the next leg, which follows the mouse"
+text = "Dotted Line Color"
+
+[stream.settings_background_color]
+note = "label of the color picker for the window's background, behind the boxes; a solid green to key out in streaming software is one use"
+text = "Background Color"
+
+[stream.settings_restore]
+note = "button putting every setting back as it first was"
+text = "Reset Defaults"
+
+[stream.script.percent]
+note = "plain: a size setting's value beside its slider; receives value, a percentage of the first size"
+text = "{value}%"
+
+[stream.script.pixels]
+note = "plain: a pixel setting's value beside its slider; receives value in pixels"
+text = "{value}px"
+
+# Paste these at the end of server/strings/stream.toml
+
+[stream.settings_title]
+note = "plain: browser tab and window title of Stream Mode's settings window"
+text = "Stream Mode Settings"
+
+[stream.settings_save]
+note = "button saving the settings; they are also saved as each is changed, so it is for peace of mind"
+text = "Save Settings"
+
+[stream.settings_saved]
+note = "shown for a moment after the save button is pressed, saying the settings are saved"
+text = "Saved!"
+
+[stream.settings_restore_confirm]
+note = "question shown when restore defaults is pressed, before anything changes: every setting will go back to how it first was"
+text = "Are you sure you want to reset to defaults?"
+
+[stream.settings_restore_yes]
+note = "button answering the restore question: yes, put every setting back"
+text = "Yes"
+
+[stream.settings_restore_no]
+note = "button answering the restore question: no, keep the settings"
+text = "No"
+
+[stream.settings_map_hole]
+note = "label of the checkbox showing the hole's number in the map's top-left corner, for a window shown without its header"
+text = "Show Hole # on Map"
+
+
+[stream.settings_map_total]
+note = "label of the checkbox showing the measured total in the map's bottom-left corner, for a window shown without its total box"
+text = "Show Total Yardage on Map"
+
+[stream.settings_buttons]
+note = "subheading over the settings for the window's two sets of buttons"
+text = "Button Settings"
+
+[stream.settings_top_buttons]
+note = "label of the checkbox showing the buttons at the map's top right: previous and next hole, green, clear, zoom"
+text = "Upper Button Visibility"
+
+[stream.settings_top_buttons_size]
+note = "label of the slider sizing the buttons at the map's top right"
+text = "Upper Button Size"
+
+[stream.settings_bottom_buttons]
+note = "label of the checkbox showing the help and settings buttons at the map's bottom right; Shift+H and Shift+S still open help and the settings while they are hidden"
+text = "Lower Button Visibility"
+
+[stream.settings_bottom_buttons_size]
+note = "label of the slider sizing the help and settings buttons at the map's bottom right"
+text = "Lower Button Size"
+
+[stream.script.map_total]
+note = "plain: the measured route's total in the map's bottom-left corner, once two points are placed; receives distance in whole yards"
+text = "{distance}Y"
+
+[stream.settings_bottom_buttons_hidden]
+note = "shown under the checkbox while the help and settings buttons are hidden: Shift+S still opens these settings, Shift+H the help"
+text = "Shift + S to open settings"
+
+[stream.script.pin]
+note = "plain: under the green of a rangefinder hole with several pins (every rangefinder hole, vanilla or community; a seed's hole has one): Left and Right arrow keys change the pin; receives current, the pin shown, and total, how many"
+text = "Arrow Left and Right to Swap Pin Location"

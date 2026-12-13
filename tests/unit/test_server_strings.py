@@ -8,7 +8,11 @@ import pytest
 from markupsafe import Markup, escape
 
 from server.routes.seed_pages import DOWNLOAD_SCRIPT_STRINGS
-from server.routes.site import RANGEFINDER_SCRIPT_STRINGS, ROM_SCRIPT_STRINGS
+from server.routes.site import (
+    RANGEFINDER_SCRIPT_STRINGS,
+    ROM_SCRIPT_STRINGS,
+    STREAM_SCRIPT_STRINGS,
+)
 from server.strings import CATALOG_DIR, Entry, Strings, StringsError
 
 SERVER = Path(__file__).resolve().parents[2] / "server"
@@ -89,6 +93,9 @@ SCRIPT_PREFIXES = {
     "rangefinder/green-modal.js": None,
     "rangefinder/measure.js": None,
     "rangefinder/renderer.js": None,
+    "rangefinder/stream.js": STREAM_SCRIPT_STRINGS,
+    "rangefinder/stream_settings.js": STREAM_SCRIPT_STRINGS,
+    "rangefinder/settings.js": None,
     "rangefinder/strings.js": None,
     "rangefinder/ui.js": None,
 }

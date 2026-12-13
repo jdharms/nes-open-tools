@@ -9,7 +9,7 @@
 {% block styles %}{{ viewer.styles() }}{% endblock %}
 
 {% block content %}
-  {% call viewer.viewer(metadata_url, book=true) %}
+  {% call viewer.viewer(metadata_url, stream_url, book=true) %}
     <hgroup>
       <h1 class="magic-words">{{ magic_words|join(" ") }}</h1>
       <p>{{ t("yardage_book.intro") }}</p>

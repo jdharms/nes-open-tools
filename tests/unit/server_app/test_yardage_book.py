@@ -7,14 +7,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from golf.core.rng import predict_hole
-from golf.randomizer.catalog import HoleStore, content_hash
+from golf.randomizer.authors import Authors
+from golf.randomizer.catalog import US_ROM, HoleStore, content_hash
 from golf.randomizer.manifest import Manifest, Settings
 from golf.rendering.rangefinder import RENDER_VERSION
 from server.app import create_app
 from server.config import Config
-from server.seeds import insert_seed, withdraw_seed
+from server.seeds import SeedHole, insert_seed, load_seed_holes, withdraw_seed
 from server.users import sign_in
-from server.yardage_book import COURSE
+from server.views import COURSE_NAMES
+from server.yardage_book import COURSE, hole_source
 from tests.app_state import app_state
 from tests.stored_seeds import STROKE_INDEXES, store_rating
 from tests.synthetic_holes import built_holes, synthetic_hole
@@ -22,6 +24,20 @@ from tests.unit.server_app.helpers import IPS, UNWRITTEN, FakeBuilder
 
 #: what the seed's build made; any 18 holes do, since nothing here transforms
 HOLES = [synthetic_hole(number) for number in range(1, 19)]
+
+#: a stored hole with no vanilla source, by an author the registry does not name
+SOURCELESS = SeedHole(
+    position=1,
+    hole_id="someone/a_hole@1",
+    par=4,
+    pin_index=0,
+    data_hash="0" * 64,
+    distance=400,
+    author="someone",
+    source_rom=None,
+    source_course=None,
+    source_hole=None,
+)
 
 
 def book_client(tmp_path, catalog, curation) -> TestClient:
@@ -154,6 +170,56 @@ def test_the_book_page_is_the_viewer_for_one_course_at_one_pin(client):
     assert 'id="flag-indicator"' not in page
     assert re.search(r'src="/static/rangefinder/app\.js\?v=[0-9a-f]{12}"', page)
     assert '"rangefinder.script.tee_wind": null' in page
+
+
+def test_each_hole_says_where_it_comes_from(client):
+    seed_id, _ = transformed_seed(client)
+    state = app_state(client)
+    stored = load_seed_holes(state.db, seed_id)
+    holes = book_holes(client, seed_id)
+    for hole, seed_hole in zip(holes, stored, strict=True):
+        assert hole["source"] == hole_source(
+            seed_hole, state.builder.curation, state.builder.authors
+        )
+
+
+def test_a_vanilla_hole_comes_from_its_rom_course_and_number(curation):
+    hole = replace(
+        SOURCELESS,
+        source_rom=US_ROM,
+        source_course="japan",
+        source_hole=17,
+    )
+    assert hole_source(hole, curation, Authors({})) == {
+        "rom": US_ROM,
+        "course": COURSE_NAMES[(US_ROM, "japan")],
+        "hole": 17,
+    }
+
+
+def test_any_other_hole_comes_from_its_author(curation):
+    source = hole_source(SOURCELESS, curation, Authors({}))
+    assert source == {
+        "author": "someone",
+        "name": curation.for_hole(SOURCELESS.hole_id).display_name,
+    }
+
+
+def test_the_book_opens_stream_mode_at_its_own_address(client):
+    seed_id, _ = transformed_seed(client)
+    page = client.get(f"/h/{seed_id}/book").text
+    assert f'data-stream-url="/h/{seed_id}/book/stream"' in page
+    stream = client.get(f"/h/{seed_id}/book/stream")
+    assert stream.status_code == 200
+    assert 'data-kind="book"' in stream.text
+    assert f'data-metadata-url="/h/{seed_id}/book.json"' in stream.text
+    assert 'id="stream-wind-arrow"' in stream.text
+    # one settings window for every Stream Mode window
+    assert 'data-settings-url="/rangefinder/stream/settings"' in stream.text
+
+
+def test_a_seed_that_does_not_exist_has_no_stream_mode(client):
+    assert client.get("/h/0000000001/book/stream").status_code == 404
 
 
 def test_the_rangefinder_page_keeps_its_courses_and_pins(client):

@@ -2,13 +2,16 @@
    The caller's body goes at the top of the section, for the page's heading. A book shows
    one course at each hole's own pin, so it has no course selector and no pin to change,
    and it shows each hole's tee-shot wind. The modules in static/rangefinder/ read the
-   metadata at `metadata_url`; `scripts` takes the catalog's `rangefinder.script` entries. #}
-{% macro viewer(metadata_url, book=false) %}
+   metadata at `metadata_url`; `scripts` takes the catalog's `rangefinder.script` entries.
+   The Stream Mode button opens `stream_url` in a window of its own, at the hole
+   shown. #}
+{% macro viewer(metadata_url, stream_url, book=false) %}
   <section id="rangefinder"
            class="rangefinder"
            data-state="loading"
            data-kind="{{ 'book' if book else 'catalog' }}"
-           data-metadata-url="{{ metadata_url }}">
+           data-metadata-url="{{ metadata_url }}"
+           data-stream-url="{{ stream_url }}">
     {{ caller() }}
 
     <article class="rangefinder-controls">
@@ -31,6 +34,9 @@
         <button id="copy-permalink"
                 type="button"
                 class="secondary">{{ t("rangefinder.copy_permalink") }}</button>
+        <button id="stream-mode"
+                type="button"
+                class="secondary">{{ t("rangefinder.stream_mode") }}</button>
         <small id="permalink-status" role="status" aria-live="polite"></small>
       </div>
 
