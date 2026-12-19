@@ -79,4 +79,7 @@ Every sprite palette on the green detail view is in use. Palette 2 is the ball's
 and the flag's (white and red); the flag is drawn only while not putting, and Peach only
 while putting. The `peach_eyes` patch moves the iris tiles to palette 2 and, only while
 putting, loads skin and the iris color into its colors 2 and 3; see
-`golf/core/patches/peach_eyes.py`.
+`golf/core/patches/peach_eyes.py`. A ball that comes to rest on a green already in view
+starts putting without a redraw: `$88A8` reloads only the palettes (`$95EB`), and the
+flag stays in the OAM buffer until the next frame is drawn, so the patch's hook also
+moves the flag's tiles (`$FA`-`$FC`) off screen.

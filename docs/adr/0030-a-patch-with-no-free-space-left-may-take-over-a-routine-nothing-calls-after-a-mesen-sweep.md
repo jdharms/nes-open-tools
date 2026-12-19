@@ -1,6 +1,6 @@
 +++
-status = "proposed"
-date = 2026-11-10
+status = "accepted"
+date = 2026-12-19
 area = "patches"
 permanent = false
 revisit_when = "a patch needs more room than the dead routines left, a Mesen session hits one of them, or a vanilla caller of one turns up"
@@ -44,8 +44,9 @@ the routine reads a table that patch moved.
   `BytePatch`, so a stack that has already used them fails loudly.
 - `swing_speed_hud` takes the first 19 bytes of `StoreBallHeadingAndPinDistance`
   (`$BAD2`-`$BAE4`).
-- `peach_eyes` takes the next 31 (`$BAE5`-`$BB03`): Peach's open-eye metasprite, which
-  outgrows its packed slot at `$BF52`, and the hook that loads her iris color.
+- `peach_eyes` takes the next 55 (`$BAE5`-`$BB1B`): Peach's open-eye metasprite, which
+  outgrows its packed slot at `$BF52`, and the hook that hides the flag and loads her
+  iris color.
 - `TestBallScreenYVisible` stays as it is while `wram_expansion` writes inside it.
 
 ## Rejected alternatives
@@ -65,7 +66,7 @@ the routine reads a table that patch moved.
   a routine, not its middle, at least makes such a call fail at once.
 - The labels of a routine a patch takes should say so, so the next agent does not count
   its bytes as free.
-- Bank 13 has 105 bytes at `$BB04`-`$BB6C`, 31 at `$8FA3` (around `wram_expansion`'s
+- Bank 13 has 81 bytes at `$BB1C`-`$BB6C`, 31 at `$8FA3` (around `wram_expansion`'s
   splice) and 16 at `$B942` left this way.
 
 ## Sources

@@ -19,7 +19,7 @@ With the hole list trimmed to one of its 18 slots:
 {
   "schema": 8,
   "generator_version": 6,
-  "build_version": 10,
+  "build_version": 11,
   "finish_abi_version": 2,
   "catalog_version": 1,
   "curation_stamp": "f640f8d1…",
@@ -118,7 +118,8 @@ strictly, and a stored seed's is read tolerantly (**Reading stored manifests**, 
 | 6 | 8 | 2 | `course` gains `dress_color` and `signpost_color`, which the unfinished stack's new `peach_dress` and `signpost_color` steps write. The stack also adds `course_intro_sky`, Mario Open's sky over the course name on the course intro scene, in every seed (ADR 0019). |
 | 7 | 9 | 2 | `course` gains `roof_color`, which the unfinished stack's new `clubhouse_roof` step writes, with a fix for one roof tile drawn in the wrong subpalette (`docs/cutscene_sprites.md`). The stack also adds `hud_course_abbrev`, which shows RC (Random Course) in place of the course's two letters on the in-game HUD (`docs/hud_course_abbrev.md`). Schema 7 is the last whose `include` may name `community`. |
 | 8 | 9 | 2 | `settings`' `sources` may name `community`, and its `include` names only `derived`: community holes are a source beside the two ROMs (ADR 0044). The unfinished buildchain is unchanged. |
-| 8 | 10 | 2 | The unfinished stack adds `peach_eyes`, which gives Peach's irises a color of their own (`$21`, the same in every seed) in place of her hair's in the putting view (`docs/putting_view.md`). This is the current schema and unfinished buildchain. |
+| 8 | 10 | 2 | The unfinished stack adds `peach_eyes`, which gives Peach's irises a color of their own (`$21`, the same in every seed) in place of her hair's in the putting view (`docs/putting_view.md`). A ball coming to rest on a green already in view flashes the flag pink for one frame. |
+| 8 | 11 | 2 | `peach_eyes` hides the flag before it changes the flag's palette, which removes the pink flash. This is the current schema and unfinished buildchain. |
 
 Every stored seed of these schemas is read as described below, and finishes through the
 ABI its row names. None is rebuilt.

@@ -33,6 +33,12 @@ pytestmark = pytest.mark.skipif(
 
 GREEN_DETAIL_PALETTE_ADDR = 0x95FE
 LOAD_GREEN_DETAIL_VIEW_TILESET = 0x95C6
+DRAW_GREEN_DETAIL_VIEW = 0x95A9
+#: the putting setup a ball at rest on a green in view goes to: the palettes, then
+#: RunSwingSpeedPanel's frame loop, with no redraw of the view between
+START_PUTTING = 0x88A8
+FLAG_TILES = {0xFA, 0xFB, 0xFC}
+CUP_TILE = 0x2D
 MAYBE_IS_PUTTING_FLAG = 0xD4
 PALETTE_BUFFER = 0x0476
 #: the flag drawn on the green view while not putting (LD_8F36)
@@ -127,6 +133,50 @@ def test_putting_gives_palette_2_skin_and_the_iris(vanilla, patched):
     # white and skin match palette 1, which the rest of her face uses
     assert after[2][1:3] == after[1][1:3]
     assert after[:2] + after[3:] == before[:2] + before[3:]
+
+
+def putting_frames(rom_bytes: bytes, count: int = 30) -> list[tuple[set[int], bytes]]:
+    """Each frame shown from the flag view into putting, as the PPU holds it: the
+    tiles of the sprites on screen, and sprite palette 2."""
+    machine = NesMachine(RomReader.from_bytes(rom_bytes), ppu=True)
+    ppu = machine.ppu
+    assert ppu is not None
+    machine.memory[0x11] = 0x1E  # the PpuMask shadow: show sprites and background
+    machine.memory[0x10] = 0x90  # PpuCtrl_Cache: NMI on
+    # the flag and the ball apart, mid-green
+    machine.memory[0xA5] = machine.memory[0xA6] = 0x60
+    machine.call(DRAW_GREEN_DETAIL_VIEW, bank=PEACH_BANK)
+
+    frames: list[tuple[set[int], bytes]] = []
+
+    def on_frame(_: int) -> None:
+        # the NMI has not run yet, so this is the frame that just ended
+        tiles = {ppu.oam[i + 1] for i in range(0, 256, 4) if ppu.oam[i] < 0xF0}
+        frames.append((tiles, bytes(ppu.vram[0x3F19:0x3F1C])))
+
+    machine.call(0xD892)  # show the flag view's palettes, unfaded
+    machine.call(0xCD74)  # WaitForVblank
+    machine.on_frame = on_frame
+    machine.memory[MAYBE_IS_PUTTING_FLAG] = 1
+    machine.call(START_PUTTING, bank=PEACH_BANK, stop=lambda: len(frames) >= count)
+    return frames
+
+
+def test_the_flag_is_gone_before_its_red_is(vanilla, patched):
+    before, after = putting_frames(vanilla), putting_frames(patched)
+    # the case is real: the flag is up as putting starts, and vanilla still shows it on
+    # the frame the putting palettes arrive, which the patch may not
+    assert before[0][0] >= FLAG_TILES
+    assert after[0] == before[0]
+    red = bytes([0x30, 0x16, 0x16])
+    arrival = next(i for i, (_, palette) in enumerate(after) if palette != red)
+    assert before[arrival][0] & FLAG_TILES
+    for tiles, palette in after:
+        assert palette == red or not tiles & FLAG_TILES
+    # nothing else blinks: the other sprites match vanilla's on every frame
+    assert [t - FLAG_TILES for t, _ in after] == [t - FLAG_TILES for t, _ in before]
+    assert all(CUP_TILE in tiles for tiles, _ in after)
+    assert after[-1][1] == bytes([0x30, 0x36, 0x21])
 
 
 def test_the_open_eyes_draw_the_irises_on_palette_2(patched):

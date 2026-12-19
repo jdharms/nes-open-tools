@@ -16,16 +16,24 @@ dress, skin and hair; palette 1 her head; palette 3 the cup, aim cursor, meter a
 swing speed labels. Palette 2 (`0F 30 16 16`) is the ball's, white only, and the flag's
 (`$8F62`, tiles `$FA`-`$FC`), white and the red in color 2; color 3 is unused.
 
-But the flag and Peach are never on screen together. `LD_8F36` draws the flag only while
+But the flag and Peach are never drawn together. `LD_8F36` draws the flag only while
 `MaybeIsPuttingFlag` (`$D4`) is clear and the cup while it is set, and `DrawPeachPanel`
 draws Peach only while it is set. `LoadGreenDetailViewTileset` (`$95C6`) already loads a
 different palette by that flag: with it clear it overwrites sprite palette 1 (Peach's)
-with `0F 0F 2B 30` from `$961E`, so the game must reload the view whenever the flag
+with `0F 0F 2B 30` from `$961E`, so the game must reload the palettes whenever the flag
 changes, or Peach would be drawn in those colors after the landing view.
 
 So a hook on that branch, run only while putting, writes skin (`$36`) and the iris color
 into palette 2's colors 2 and 3 in `PaletteBuffer` (`$0476` + `$1A`, `$1B`). The flag view
 keeps the vanilla palette and its red.
+
+When a shot comes to rest on a green already in view, the game does not redraw the view:
+`$88A8` calls only the palette half of the loader (`$95EB`) and queues the upload, and the
+sprites are next drawn a frame later. The flag is still in the OAM buffer for the frame
+the new palette arrives on, and would flash skin-colored. So the hook first moves the
+flag's three tiles off screen in the buffer. The NMI copies the sprites and then the
+palette in one vblank, so the flag is gone by the frame its red is. The cup under it and
+the ball are other tiles and stay.
 
 The other writes
 ----------------
@@ -67,6 +75,11 @@ DEFAULT_EYE_COLOR = 0x21
 #: PaletteBuffer + $1A: sprite palette 2, color 2 (color 3 follows)
 PALETTE_2_COLOR_2 = 0x0476 + 0x1A
 
+#: the flag's tiles ($8F62) are $FA-$FC; the cup in the same metasprite is $2D
+FLAG_FIRST_TILE = 0xFA
+FLAG_LAST_TILE = 0xFC
+OAM_BUFFER = 0x0200
+
 #: the vanilla open-eye frame: $83 (3 sprites, one attribute), palette 1, then
 #: dY, tile, dX for tiles $0A-$0C
 VANILLA_OPEN_EYES_ADDR = 0xBF52
@@ -80,10 +93,12 @@ OPEN_EYES_ADDR = 0xBAE5
 HOOK_ADDR = OPEN_EYES_ADDR + len(OPEN_EYES)
 #: the rest of StoreBallHeadingAndPinDistance ($BAE5-$BB6C)
 FREE_LIMIT = 0xBB6D - OPEN_EYES_ADDR
-#: its vanilla bytes, for the 31 the frame and hook replace
+#: its vanilla bytes, for the 55 the frame and hook replace
 FREE_SITE_ORIGINAL = bytes.fromhex(
     "03 A5 DF 85 04 20 CD B9 85 26 20 A7 B9 38 E5 26"
-    " 8D B6 05 20 A7 B9 49 80 8D B7 05 A5 A7 38 E5"
+    " 8D B6 05 20 A7 B9 49 80 8D B7 05 A5 A7 38 E5 AD"
+    " 85 00 A5 A8 E5 AE 85 8C 10 0D A9 00 38 E5 00 85"
+    " 00 A9 00 E5 8C 85 8C"
 )
 
 #: PeachEyesMetaspritePtrLoTable/HiTable, entry 3 (the open eyes)
@@ -107,7 +122,8 @@ HAIR_PIXEL_EDITS = (
 
 
 def hook_program(color: int) -> Program:
-    """The palette hook: while putting, palette 2 gets skin and the iris color."""
+    """The palette hook: while putting, the flag leaves the OAM buffer and palette 2
+    gets skin and the iris color."""
     return assemble(
         """
         PeachEyesPalette:
@@ -115,6 +131,21 @@ def hook_program(color: int) -> Program:
             bne Putting
             jmp NotPutting
         Putting:
+            ldx #0
+        HideFlag:
+            lda OamBuffer + 1,x
+            cmp #FLAG_FIRST_TILE
+            bcc NextSprite
+            cmp #FLAG_LAST_TILE + 1
+            bcs NextSprite
+            lda #$F0
+            sta OamBuffer,x
+        NextSprite:
+            inx
+            inx
+            inx
+            inx
+            bne HideFlag
             lda #SKIN
             sta Palette2Color2
             lda #IRIS
@@ -126,6 +157,9 @@ def hook_program(color: int) -> Program:
             "MaybeIsPuttingFlag": 0xD4,
             "NotPutting": NOT_PUTTING_PATH,
             "Palette2Color2": PALETTE_2_COLOR_2,
+            "OamBuffer": OAM_BUFFER,
+            "FLAG_FIRST_TILE": FLAG_FIRST_TILE,
+            "FLAG_LAST_TILE": FLAG_LAST_TILE,
             "SKIN": SKIN,
             "IRIS": color,
         },
