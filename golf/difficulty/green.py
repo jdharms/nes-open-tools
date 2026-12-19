@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from golf.difficulty import native_solver
 from golf.difficulty.landing import power_targets
 from golf.difficulty.player import (
     EVERY_UNIT,
@@ -118,8 +119,8 @@ def build_pixel(
     strokes = np.full((SPEEDS, STOPS, AIMS), UNREACHED, dtype=np.int8)
     for speed in range(SPEEDS):
         for stop in sorted(reachable(hole.tables, speed)):
-            for column in range(AIMS):
-                shot = ShotInput(
+            shots = [
+                ShotInput(
                     club=PUTTER,
                     swing_speed=speed,
                     power_stop=stop,
@@ -130,7 +131,14 @@ def build_pixel(
                     x=position.x,
                     y=position.y,
                 )
-                result = shot_result(shot, hole)
+                for column in range(AIMS)
+            ]
+            outcomes = (
+                hole.batch(shots)
+                if hole.batch is not None
+                else (shot_result(shot, hole) for shot in shots)
+            )
+            for column, result in enumerate(outcomes):
                 if result.holed:
                     strokes[speed, stop, column] = IN_CUP
                     continue
@@ -174,6 +182,7 @@ class GreenSolver:
         tables: PhysicsTables,
         skill: Skill,
         points: int = EVERY_UNIT,
+        native_library: str | None = None,
     ) -> None:
         """
         `points` is about how many errors stand for each draw (`errors`): by
@@ -229,6 +238,13 @@ class GreenSolver:
         self.offsets = np.arange(-AIM_WINDOW + reach, AIM_WINDOW - reach + 1)
         self.expected = np.zeros(count)
         self._outside = np.zeros(strokes.shape)
+        self._scorer = (
+            native_solver.GreenScorer(
+                native_library, self.power, self.aim, reach, len(self.offsets)
+            )
+            if native_library is not None
+            else None
+        )
 
     def solve(
         self, outside: np.ndarray, tolerance: float = 1e-9, sweeps: int = 1000
@@ -254,6 +270,8 @@ class GreenSolver:
     def _intents(self) -> np.ndarray:
         """(pixels, speeds, most aimed presses, intended aims): each intent's expected strokes."""
         costs = self._costs()
+        if self._scorer is not None and np.isfinite(costs).all():
+            return self._scorer.score(costs)
         aimed = np.zeros(costs.shape[:3] + (len(self.offsets),))
         for error, p in self.aim:
             aimed += p * costs[..., AIM_WINDOW + self.offsets + error]

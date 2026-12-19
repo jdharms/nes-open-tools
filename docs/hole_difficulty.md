@@ -170,6 +170,8 @@ annotated.
 | `landing.py` | The landing table: every intent's perfect, windless rest from each lie at 8 base aims, cached under `.cache/difficulty/`; `scatter`, an intent's rests under a skill's timing errors |
 | `green.py` | A green solved whole: `build_pixel` plays every putt from a pixel once, `GreenSolver` values the green by lookups alone, at any skill |
 | `solver.py` | `HoleSolver`: states, the screen, racing, rounds of play in worker processes, value iteration, reach |
+| `native_solver.py` | Optional Rust kernels and the Python batch interface |
+| `shot_scenes.py` | Build and reuse scenes for shots evaluated with behind-the-golfer tree collisions |
 
 `tools/research/difficulty.py` is the `golf-difficulty` CLI. `golf/core/rng.py` (the
 game's RNG and wind) and `golf/core/clubs.py` live outside `golf/core/patches/` so the
@@ -265,7 +267,9 @@ The solves behind **Results** are kept in the repository, slimmed:
 - `data/difficulty/holes.json`: one row per hole: its lineage as the catalog and
   `data/catalog/curation.json` name it (`nes_us/16`, `jp_uk/02`), par, yards, handicap,
   expected strokes from the tee, strokes over par, `unvalued` (visits a hole to spots too
-  rare to value, which borrow their values), rounds, skill and pin.
+  rare to value, which borrow their values), rounds, skill and pin. The report also
+  writes `scene_trees`, whether a solve had behind-the-golfer trees; the kept rows have
+  no such field, and had none.
 - `data/difficulty/solves-skill3-pin0.tar.xz`: every hole's solve as `golf-difficulty
   --output` writes it, less each state's `played` list (every intent tried there, with
   its screen rank): per state its class, pixel, expected strokes, visits a hole and chosen
@@ -604,10 +608,10 @@ Assumptions the results rest on:
   presses 40 frames past the latest a player aims for; intents stay far enough inside
   the window for their aim errors. A putt starts from the pixel the last one stopped on,
   as every state does.
-- **No trees in the behind-the-golfer view**: `outcomes()` has no scene to collide with
-  until the ported scene builder is hooked into shared flights (**Future work**). Overhead-view trees work. On eight U.K.
-  holes this costs about 0.2 strokes, and the wrong drive on the 14th (**Trees in the
-  behind-the-golfer view, measured**).
+- **Behind-the-golfer trees are optional.** Overhead-view tree collisions are
+  always modeled. The archived runs omit behind-the-golfer collisions. Those
+  collisions affect the drive on the U.K. 14th (**Trees in the behind-the-golfer
+  view, measured**).
 - **The solver's approximations**: the 4-pixel cells (a cell's value is its first spot's),
   the screen and racing (only what they keep is played; every value is exact physics),
   the 5 accuracy targets, every other aim, and reach 0.001. Each is a setting of `Settings`
@@ -661,6 +665,45 @@ PYTHONPATH=. .cache/pypy/bin/python -u -m tools.research.difficulty nes_open_us.
     --course us --hole 1 --workers 16 --output us01.json
 ```
 
+**Native solver.** Add `--native` to build the dependency-free Rust library with
+Cargo and use it from CPython or PyPy (ADR 0050). It batches calm shots, scores the
+landing-table screen and the green, and runs the off-green value sweeps.
+The native physics returns the terminal registers used for the next shot,
+including water drops and bunker depth. The Python physics remains the
+frame-level reference. The native and Python backends share the landing and
+green cache formats. See `tests/integration/test_difficulty_native_rom.py`
+for native shot comparisons.
+
+**Behind-the-golfer trees.** Add `--scene-trees` to include scene collisions
+when racing, evaluating, and rechecking intents with either backend. The two
+screening passes still score approximate landings without a scene. Workers
+build the scene along each executed aim and cache it by position and aim,
+plus the sampled RNG state when canopy overlaps consume a draw. The shot
+launches with the RNG state left by the builder. Each build starts with blank
+WRAM and projection registers because the solver does not carry scene
+history between shots. Putts from the green and both table caches use the
+same model with either setting. At skill 3 on the U.K. 14th, enabling scenes
+moved the recommended drive to a medium 2W on aim 26 and the expected score
+to 4.257 strokes. The archived solve chose a fast 1W on aim 14 and estimated
+4.187 strokes.
+
+For timings, add `--profile` to log wall time by phase and keep the worker
+count fixed across runs. Compare with and without `--native` under warm
+PyPy. Use an isolated working directory for a cold-cache comparison so the
+normal caches are available for the warm run. A cold landing table can be
+timed independently with `--build-table`. The logs and times above predate
+the Rust backend.
+
+On a Ryzen 9 5900X under PyPy, using 16 workers at skill 3, pin 0 and no
+wind, warm-cache wall times were 48 s for US 1, 153 s for US 12 and 203 s for
+Mario Open France 18. The paired Python run of US 1 took 304 s. US 12 and
+France 18 took 1,414 s and 2,086 s in the archived runs. All three kept the
+same tee shot and expected strokes to the displayed precision. The native
+US 1 landing and green tables took 22 s and 12 s to build, respectively, and
+matched the existing caches. Across rounds, workers share each state's
+near-pin and scatter results. That saved time on long holes and increased
+peak process memory in these runs.
+
 ## Future work
 
 None of this is scheduled (ADR 0012).
@@ -678,25 +721,11 @@ None of this is scheduled (ADR 0012).
   total), and the `$40` wind distortion (`docs/shot_physics.md`). What they check now is
   the emulated machine: that nothing it leaves out (the PPU, sprite 0, IRQs) changes a
   shot.
-- **The scene in the solver.** The scene builder is ported (`golf/physics/scene.py`,
-  `docs/shot_physics.md` **The scene builder**) and `ShotInFlight` takes its scene, but
-  `outcomes()` plays shared flights, which have none, so the solver still sees no
-  behind-the-golfer trees and still picks the wrong drive on holes like the U.K. 14th.
-  What hooking it in would take, none of it built:
-  - A scene per start and aim. `build_scene` needs only the hole, the ball, the aim and
-    the flag; a build takes about 6 ms under CPython on the U.K. 14th tee (not timed under PyPy).
-  - `Flight` keeping the ball's projection for each frame of the behind-the-golfer
-    phase. The projection depends only on the ball relative to the shot's origin, so
-    starts on whole pixels share it; `collide` over those frames against a start's scene
-    then says whether that start hits a tree, and a start that does is played alone
-    with `simulate`, as starts with fractions already are.
-  - Choices for what a scene depends on that the solver does not know: the RNG state
-    (which leaf tile is drawn where canopies overlap; the tiles have different shapes),
-    and the last scene's leftovers in WRAM and in `$C6`-`$C8`, which reach a few ground
-    tiles and which trees are drawn 4 pixels lower. Zeros for the leftovers and one RNG
-    state would be the simplest; how much either moves a shot has not been measured.
-  - Mario Open holes over 48 rows need a ROM with `wram_expansion` for their terrain
-    tables, and the builder has only been checked on the vanilla ROM.
+- **Scene history and screening.** Measure sensitivity to the last scene's
+  leftovers in WRAM and `$C6`-`$C8`, and check the builder against the game
+  on expanded terrain. The first screen can miss an aim that avoids a tree
+  before the solver races it. A tree-aware screen could keep clear routes
+  as well as those with good estimated landings.
 - **Wind**, at least for holes where it changes the best play (**Wind on two holes**).
   A seed knows each hole's wind (`seed_holes`), so the randomizer could use it directly.
 - **A better screen.** It misses intents: on the US 16th the solve chose a drive worth

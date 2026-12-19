@@ -46,6 +46,8 @@ class HoleResult:
     rounds: int | None
     skill: float | None
     pin: int | None
+    scene_trees: bool = False
+    """Whether the solve had the trees of the behind-the-golfer view."""
 
     @property
     def over_par(self) -> float:
@@ -83,6 +85,7 @@ def load(solves: Path, courses_root: Path = Path("courses")) -> list[HoleResult]
                     rounds=solve.get("rounds"),
                     skill=solve.get("skill"),
                     pin=solve.get("pin_index"),
+                    scene_trees=solve.get("scene_trees", False),
                 )
             )
     return results
@@ -286,6 +289,20 @@ def hole_list(results: list[HoleResult]) -> str:
     )
 
 
+def _scene_note(results: list[HoleResult]) -> str:
+    """Which holes were solved with behind-the-golfer trees, which can change a score."""
+    with_trees = [r for r in results if r.scene_trees]
+    if not with_trees:
+        return "Solved without behind-the-golfer trees."
+    if len(with_trees) == len(results):
+        return "Solved with behind-the-golfer trees."
+    named = ", ".join(f"{COURSES[r.course]} {r.hole}" for r in with_trees)
+    return (
+        "**Mixed solves:** solved with behind-the-golfer trees, the rest without: "
+        f"{named}."
+    )
+
+
 def markdown(results: list[HoleResult], families: Mapping[str, list[str]]) -> str:
     """
     The tables, each under a heading, for the doc's results. The expert holes and
@@ -293,6 +310,7 @@ def markdown(results: list[HoleResult], families: Mapping[str, list[str]]) -> st
     """
     nes = [r for r in results if not r.mario]
     parts = [
+        _scene_note(results),
         "### Courses",
         course_table(results),
         "### Every hole against par",

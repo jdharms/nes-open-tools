@@ -69,6 +69,19 @@ fractions alone. It depends on knowing which parts of a frame read the ground an
 registers the probe writes, so a change to `ShotInFlight` or `Ball.observe` that adds one
 must be mirrored there.
 
+## Native difficulty solver
+
+`golf/difficulty/native/src/physics.rs` batches calm shots through the solver's
+shot-to-rest path. It uses the tables and terrain supplied by Python and
+compares final positions, lies, drops and cup results against `simulate` in
+`tests/integration/test_difficulty_native_rom.py`. The two must match exactly
+(ADR 0050). Mirror changes to the
+solver's physics in that backend and run those comparisons along with the ROM
+tests. The Python model supplies the full frame trace. Scene collisions are
+checked against shots played through the ROM in
+`tests/physics/test_scene_builder_rom.py`; the solver's optional scene
+cache is in `golf/difficulty/shot_scenes.py`.
+
 ## Rules for new code here
 
 - **Check it against the ROM before building on it.** Every ported routine gets an oracle

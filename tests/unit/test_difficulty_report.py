@@ -2,6 +2,7 @@
 
 import json
 import tarfile
+from dataclasses import replace
 
 import pytest
 
@@ -69,6 +70,24 @@ def test_summary_rows_carry_over_par(solves):
     rows = summary(load(*solves))["holes"]
     assert rows[1]["lineage"] == "nes_us/02"
     assert rows[1]["over_par"] == pytest.approx(0.5)
+
+
+def test_solves_with_scene_trees_are_told_apart(solves):
+    root, courses = solves
+    without = load(root, courses)
+    assert not any(r.scene_trees for r in without)
+    assert markdown(without, {}).startswith("Solved without")
+
+    path = root / "jp_japan" / "hole_02.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"scene_trees": True}))
+    mixed = load(root, courses)
+    assert [r["lineage"] for r in summary(mixed)["holes"] if r["scene_trees"]] == [
+        "jp_japan/02"
+    ]
+    note = markdown(mixed, {}).splitlines()[0]
+    assert note.startswith("**Mixed solves:**") and note.endswith("Mario Japan 2.")
+    every = [replace(r, scene_trees=True) for r in mixed]
+    assert markdown(every, {}).startswith("Solved with behind")
 
 
 def test_expert_holes_play_worse_than_every_nes_open_hole(solves):

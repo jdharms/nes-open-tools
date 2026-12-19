@@ -4,11 +4,13 @@
 Checks: ruff (lint and format) and pyright over the Python, djLint over the Jinja
 templates, Biome over the site's JS and CSS, and codespell over every tracked file for
 British spellings. Each tool reads its configuration from pyproject.toml or
-biome.jsonc. With --fix, the formatters rewrite files and the linters apply their safe
-fixes; pyright and codespell have nothing to fix and run as checks.
+biome.jsonc. rustfmt and Clippy run over the difficulty solver's Rust crate, and are
+skipped with a note when Cargo is not installed. With --fix, the formatters rewrite files and the linters apply their safe
+fixes; pyright, Clippy and codespell have nothing to fix and run as checks.
 """
 
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +19,9 @@ from tools.dev.biome import ensure_binary
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = "server/templates"
+CRATE = "golf/difficulty/native/Cargo.toml"
+#: Beside the solver's own builds, so linting leaves nothing in the crate.
+CRATE_TARGET = ".cache/difficulty/native"
 
 
 def tracked_files() -> list[str]:
@@ -57,6 +62,21 @@ def commands(fix: bool) -> list[tuple[str, list[str]]]:
     ]
 
 
+def rust_commands(fix: bool) -> list[tuple[str, list[str]]]:
+    """(name, command) for the Rust crate's tools, or none without Cargo."""
+    if shutil.which("cargo") is None:
+        return []
+    manifest = ["--manifest-path", CRATE]
+    return [
+        ("rustfmt", ["cargo", "fmt", *manifest, *([] if fix else ["--check"])]),
+        (
+            "clippy",
+            ["cargo", "clippy", "--release", "--locked", "--offline", "--all-targets"]
+            + [*manifest, "--target-dir", CRATE_TARGET, "--", "-D", "warnings"],
+        ),
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Run every linter, formatter check and type checker the repo uses."
@@ -69,7 +89,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     failed = []
-    for name, command in commands(args.fix):
+    rust = rust_commands(args.fix)
+    if not rust:
+        print("==> rustfmt, clippy: skipped, Cargo is not installed", flush=True)
+    for name, command in [*commands(args.fix), *rust]:
         print(f"==> {name}", flush=True)
         returncode = subprocess.run(command, cwd=REPO_ROOT).returncode
         # djlint --reformat exits 1 whenever it rewrote a file

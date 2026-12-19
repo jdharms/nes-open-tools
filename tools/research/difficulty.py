@@ -30,6 +30,7 @@ from pathlib import Path
 
 from golf.core.clubs import Club
 from golf.core.rom_reader import RomReader
+from golf.difficulty import native_solver
 from golf.difficulty.landing import cache_path, load_or_build
 from golf.difficulty.player import Intent, Skill, rng_sample, rng_states
 from golf.difficulty.solver import GREEN, TEE, HoleSolver, Settings
@@ -127,6 +128,17 @@ def main() -> None:
     )
     parser.add_argument("--workers", type=int, help="processes; default every core")
     parser.add_argument(
+        "--native", action="store_true", help="build and use the Rust solver kernels"
+    )
+    parser.add_argument(
+        "--scene-trees",
+        action="store_true",
+        help="include behind-the-golfer tree collisions in evaluated shots",
+    )
+    parser.add_argument(
+        "--profile", action="store_true", help="log wall time by phase in each round"
+    )
+    parser.add_argument(
         "--build-table", action="store_true", help="only build the landing table"
     )
     parser.add_argument(
@@ -137,9 +149,14 @@ def main() -> None:
     args = parser.parse_args()
 
     tables = PhysicsTables.from_rom(RomReader(args.rom))
+    native_library = (
+        str(native_solver.build(Path(".cache/difficulty/native")))
+        if args.native
+        else None
+    )
     if args.build_table or not cache_path(tables).exists():
         started = time.perf_counter()
-        load_or_build(tables, args.workers)
+        load_or_build(tables, args.workers, native_library)
         print(f"landing table built in {time.perf_counter() - started:.0f} s")
         if args.build_table:
             return
@@ -158,6 +175,9 @@ def main() -> None:
         rounds=args.rounds,
         rng_states=args.rng_states,
         error_points=args.error_points,
+        native_library=native_library,
+        profile=args.profile,
+        scene_trees=args.scene_trees,
     )
     totals = {"par": 0, "tee": 0.0, "recheck": 0.0}
     rows = []
@@ -223,6 +243,7 @@ def solve_hole(
     )
     print(f"  visits to spots too rare to value: {solution.unvalued:.4f} a hole")
 
+    scores = solver.scores()
     played = {
         key: sorted(
             (
@@ -232,7 +253,7 @@ def solve_hole(
                     "screened": t.screened,
                     "expected": q,
                 }
-                for t, q in zip(transitions, solver.q(transitions, key), strict=True)
+                for t, q in zip(transitions, scores[key], strict=True)
             ),
             key=lambda p: p["expected"],
         )
@@ -278,6 +299,7 @@ def solve_hole(
                     "pin": pin,
                     "pin_index": args.pin,
                     "skill": args.skill,
+                    **({"scene_trees": True} if settings.scene_trees else {}),
                     "unvalued": solution.unvalued,
                     "rounds": solution.rounds,
                     "states": states,

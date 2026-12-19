@@ -12,12 +12,14 @@ the port built in place of the one captured from the game.
 """
 
 import random
+import shutil
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from golf.core.rom_reader import RomReader
+from golf.difficulty import native_solver
 from golf.formats.hole_data import HoleData
 from golf.physics import HoleGround, ShotInput, TerrainTables
 from golf.physics.perspective import SCENE_DEPTH_MAP, SCENE_TILE_MAP
@@ -73,6 +75,13 @@ def rom() -> RomReader:
 @pytest.fixture(scope="module")
 def tables(rom) -> tuple[SceneTables, TerrainTables]:
     return SceneTables.from_rom(rom), TerrainTables.from_rom(rom)
+
+
+@pytest.fixture(scope="module")
+def native_library(tmp_path_factory) -> str:
+    if shutil.which("cargo") is None:
+        pytest.skip("native solver requires Cargo")
+    return str(native_solver.build(tmp_path_factory.mktemp("native-tree-collision")))
 
 
 def load_hole(courses: Path, course: str, number: int) -> HoleData:
@@ -301,6 +310,44 @@ def test_the_scene_changes_the_shot(
         without.step()
     assert (without.ball.x, without.ball.y) != (with_trees.x, with_trees.y)
     assert with_trees.pixel_y - without.ball.pixel_y > 30
+
+
+@pytest.mark.parametrize(
+    ("course", "number", "club", "speed", "hi_lo", "turn"), SHOTS[:2] + SHOTS[6:8]
+)
+def test_native_shots_with_the_rom_scene(
+    rom,
+    tables,
+    vanilla_courses,
+    native_library,
+    course,
+    number,
+    club,
+    speed,
+    hi_lo,
+    turn,
+):
+    scene_tables, terrain_tables = tables
+    hole = load_hole(vanilla_courses, course, number)
+    ground = HoleGround(hole, terrain_tables)
+    _, record = play(rom, hole, course, number, club, speed, hi_lo, turn)
+    assert record.scene is not None
+    assert record.shot.wind_speed == 0
+    native = native_solver.Physics(
+        native_library, scene_tables.physics, ground, ground.bottom_y
+    )
+    (actual,) = native.play([record.shot], record.flag, scenes=[record.scene])
+    ball = record.frames[-1]
+    assert actual == native_solver.Rest(
+        ball.x,
+        ball.y,
+        ball.drop_x,
+        ball.drop_y,
+        ball.lie,
+        ball.bunker_depth,
+        ball.holed,
+        int(ball.stopped),
+    )
 
 
 # --- the builder's routines alone ------------------------------------------

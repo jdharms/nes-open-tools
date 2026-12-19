@@ -71,7 +71,8 @@ A toolset for reverse engineering, editing and patching the NES Open Tournament 
   - `adr.py` - architecture decision records: parsing, checks, the index, new records
 - `golf/difficulty/` - rating holes: the player model, the landing table, the green
   solved whole and the solver
-  (`golf-difficulty`; `docs/hole_difficulty.md`)
+  (`golf-difficulty`; `docs/hole_difficulty.md`); `native/` is its optional Rust
+  backend (`--native`), which must match the Python exactly (ADR 0050)
 - `editor/` - the course editor
 - `server/` - the randomizer website (FastAPI); conventions in `server/CLAUDE.md`, design in
   `docs/randomizer_devplan.md`
@@ -201,8 +202,8 @@ The indexes and pointers above only stay useful if changes keep them current:
 ### Linting, formatting and type checking
 
 `uv run golf-check` runs ruff (lint and format) and pyright over the Python, djLint over
-the Jinja templates, Biome over the site's JS and CSS, and codespell over every tracked
-file; `--fix` formats and applies safe fixes. Configuration is in `pyproject.toml` and `biome.jsonc`. The tools' output is the
+the Jinja templates, Biome over the site's JS and CSS, codespell over every tracked
+file, and rustfmt and Clippy over `golf/difficulty/native/` when Cargo is installed; `--fix` formats and applies safe fixes. Configuration is in `pyproject.toml` and `biome.jsonc`. The tools' output is the
 house style: Python is formatted by `ruff format` at 88 columns, and code that disagrees
 with a tool is not precedent. Biome is not a Python package; `golf-biome`
 (`tools/dev/biome.py`) downloads a pinned, hash-checked binary, so no Node tooling is involved.

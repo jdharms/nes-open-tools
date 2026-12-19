@@ -17,15 +17,18 @@ deals, `golf.physics.wind`). What does vary behind the player's back is the RNG
 the physics draws on, sampled at a few fixed states.
 """
 
+from __future__ import annotations
+
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from functools import cache
+from functools import cache, lru_cache
 
 from golf.core.rng import lfsr_step
+from golf.difficulty.shot_scenes import ShotScenes
 from golf.physics import meter
 from golf.physics.flights import Flights
-from golf.physics.rules import play_on
+from golf.physics.rules import BallAtRest, play_on
 from golf.physics.shot import Flag, simulate
 from golf.physics.state import (
     PERFECT_ACCURACY,
@@ -120,7 +123,7 @@ class Skill:
     """Of the aim, in aim steps (1/256 of a turn)."""
 
     @classmethod
-    def scaled(cls, scale: float) -> "Skill":
+    def scaled(cls, scale: float) -> Skill:
         """One number for all three, in the fixed ratios above; 0 is perfect."""
         return cls(
             scale * POWER_FRAMES_PER_SKILL,
@@ -175,6 +178,10 @@ class Hole:
     timing and aim is a flight of its own, shared only across the RNG states,
     and recording one costs more than playing it.
     """
+    batch: Callable[[Sequence[ShotInput]], list[Result]] | None = field(
+        default=None, compare=False, repr=False
+    )
+    scenes: ShotScenes | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -271,8 +278,31 @@ def swings(
     is a whiff: the accuracy meter ran off the end before the second press.
     `points` is how many errors stand for each press (`errors`).
     """
-    speed = intent.swing_speed
-    aimed_power = power_press(tables, speed, putting, intent.power_target)
+    return dict(
+        _swing_timings(
+            tables,
+            intent.swing_speed,
+            intent.power_target,
+            intent.accuracy_target,
+            putting,
+            skill,
+            points,
+        )
+    )
+
+
+@lru_cache(maxsize=2048)
+def _swing_timings(
+    tables: PhysicsTables,
+    speed: int,
+    power_target: int,
+    accuracy_target: int,
+    putting: bool,
+    skill: Skill,
+    points: int,
+) -> tuple[tuple[meter.SwingTiming | None, float], ...]:
+    """Timing distributions are independent of the club, lie, aim, and spin."""
+    aimed_power = power_press(tables, speed, putting, power_target)
     results: dict[meter.SwingTiming | None, float] = {}
     # A putt's backswing starts by itself; any other starts on a press, which
     # the power press must come far enough after to be seen.
@@ -284,14 +314,14 @@ def swings(
             results[timing] = results.get(timing, 0.0) + p_power
             continue
         back = meter.backswing(tables, speed, False, pressed)
-        aimed = accuracy_press(tables, speed, back, intent.accuracy_target)
+        aimed = accuracy_press(tables, speed, back, accuracy_target)
         for accuracy_error, p_accuracy in errors(skill.accuracy, points):
             # The game ignores a press too soon after the last: pressed any
             # sooner, the player's press is the first one it would see.
             gap = max(meter.MIN_PRESS_GAP, aimed + accuracy_error)
             timing = meter.swing(tables, speed, False, pressed, pressed + gap)
             results[timing] = results.get(timing, 0.0) + p_power * p_accuracy
-    return results
+    return tuple(results.items())
 
 
 def outcomes(
@@ -327,6 +357,9 @@ def outcomes(
         wind_speed=wind[1],
     )
     results: dict[Result, float] = {}
+    batch = hole.batch if wind[1] == 0 else None
+    queued: list[ShotInput] = []
+    weighted: list[tuple[Result | None, float]] = []
 
     def add(result: Result, probability: float) -> None:
         results[result] = results.get(result, 0.0) + probability
@@ -334,7 +367,11 @@ def outcomes(
     for timing, p_timing in swings(hole.tables, intent, putting, skill, points).items():
         if timing is None:
             # A whiff costs a stroke and leaves the ball where it was.
-            add(Result(position, 1, False), p_timing)
+            whiff = Result(position, 1, False)
+            if batch is None:
+                add(whiff, p_timing)
+            else:
+                weighted.append((whiff, p_timing))
             continue
         for aim_error, p_aim in errors(skill.aim, points):
             aimed = replace(
@@ -346,17 +383,34 @@ def outcomes(
             )
             p = p_timing * p_aim / len(rng_states)
             for rng_state in rng_states:
-                add(shot_result(replace(aimed, rng_state=rng_state), hole), p)
+                executed = replace(aimed, rng_state=rng_state)
+                if batch is None:
+                    add(shot_result(executed, hole), p)
+                else:
+                    queued.append(executed)
+                    weighted.append((None, p))
+    if batch is not None:
+        played = iter(batch(queued))
+        for result, probability in weighted:
+            add(next(played) if result is None else result, probability)
     return results
 
 
 def shot_result(shot: ShotInput, hole: Hole) -> Result:
     """Where one shot, exactly as given, leaves the next one: what `outcomes` adds up."""
-    if hole.flights is None:
+    if hole.scenes is not None:
+        shot, scene = hole.scenes.prepare(shot)
+        finished = simulate(shot, hole.ground, hole.tables, flag=hole.flag, scene=scene)
+    elif hole.flights is None:
         finished = simulate(shot, hole.ground, hole.tables, flag=hole.flag)
     else:
         finished = hole.flights.simulate(shot, hole.ground, hole.flag)
-    next_shot = play_on(shot, finished.ball)
+    return rest_result(shot, finished.ball)
+
+
+def rest_result(shot: ShotInput, ball: BallAtRest) -> Result:
+    """Apply the same penalty and drop rules to both simulators' final ball."""
+    next_shot = play_on(shot, ball)
     if next_shot.holed:
         return HOLED
     position = Position(next_shot.pixel_x, next_shot.pixel_y, next_shot.bunker_depth)

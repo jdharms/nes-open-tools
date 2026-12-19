@@ -415,6 +415,7 @@ def simulate(
     launch_terrain: Terrain | None = None,
     record_path: bool = False,
     flag: Flag | None = None,
+    scene: PerspectiveScene | None = None,
 ) -> ShotResult:
     """
     Play one shot to rest, or into the cup.
@@ -422,8 +423,9 @@ def simulate(
     `launch_terrain` overrides what the ground reports at the starting spot,
     so a uniform fairway can still be driven from a tee. Without a `flag`
     there is no cup: the ball rolls through the green view untouched.
+    `scene` is the perspective scene already built before launch.
     """
-    flight = ShotInFlight(shot, ground, tables, launch_terrain, flag=flag)
+    flight = ShotInFlight(shot, ground, tables, launch_terrain, scene=scene, flag=flag)
     ball = flight.ball
     apex = 0.0
     path: list[Point] = []

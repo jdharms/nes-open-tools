@@ -209,6 +209,8 @@ class BuiltScene:
     """`RngState` once the canopies are drawn."""
     stale: Projection
     """$C6-$C8 as the builder's last projection left them."""
+    rng_draws: int = 0
+    """How many draws the overlapping canopies consumed."""
 
     @property
     def shown(self) -> bytes:
@@ -247,7 +249,9 @@ def build_scene(
         tables.fixed_bank,
         tables.physics_bank,
     )
-    return BuiltScene(scene, built, builder.rng_state, builder.registers)
+    return BuiltScene(
+        scene, built, builder.rng_state, builder.registers, builder.rng_draws
+    )
 
 
 class SceneBuilder:
@@ -273,6 +277,7 @@ class SceneBuilder:
         #: $C5-$C8 as the last projection left them.
         self.registers = stale
         self.rng_state = 0
+        self.rng_draws = 0
         #: The four lies of the 2x2 block being drawn ($EC-$EF).
         self.quad = [0, 0, 0, 0]
 
@@ -294,6 +299,7 @@ class SceneBuilder:
         self.origin_y = y << 8 | y_fraction
         self.flag = flag
         self.rng_state = rng_state
+        self.rng_draws = 0
         self.find_flag()
         self.probe_grid()
         self.nudge_flag()
@@ -949,6 +955,7 @@ class SceneBuilder:
                 continue
             if under_class == UNCLASSED:
                 self.rng_state, drawn = lfsr_step(self.rng_state)
+                self.rng_draws += 1
                 m[tile_cell] = m[RANDOM_CANOPY_TILES + (drawn & 3)]
             elif new_class == UNCLASSED:
                 m[tile_cell] = new

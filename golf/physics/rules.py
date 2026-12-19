@@ -5,8 +5,9 @@ $85E9-$8672), after `ShotSetupSequence` returns.
 """
 
 from dataclasses import dataclass
+from typing import Protocol
 
-from golf.physics.state import Ball, Lie, ShotInput
+from golf.physics.state import Lie, ShotInput
 
 #: `LD_86C8` sets the lowest fraction byte of each axis to this when it puts
 #: the ball back; `LD_86ED` never stored it.
@@ -36,7 +37,26 @@ class NextShot:
         return self.y >> 16 & 0xFFFF
 
 
-def play_on(shot: ShotInput, ball: Ball) -> NextShot:
+class BallAtRest(Protocol):
+    """Registers read when the play loop advances to the next shot."""
+
+    @property
+    def x(self) -> int: ...
+    @property
+    def y(self) -> int: ...
+    @property
+    def drop_x(self) -> int: ...
+    @property
+    def drop_y(self) -> int: ...
+    @property
+    def lie(self) -> int: ...
+    @property
+    def bunker_depth(self) -> int: ...
+    @property
+    def holed(self) -> int: ...
+
+
+def play_on(shot: ShotInput, ball: BallAtRest) -> NextShot:
     """
     The next shot after `shot` finished as `ball`.
 

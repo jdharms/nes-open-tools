@@ -25,6 +25,7 @@ from typing import Any
 
 import numpy as np
 
+from golf.difficulty import native_solver
 from golf.difficulty.player import (
     ERROR_POINTS,
     PERFECT,
@@ -34,6 +35,8 @@ from golf.difficulty.player import (
     swings,
 )
 from golf.physics import meter
+from golf.physics.arith import signed
+from golf.physics.rules import BallAtRest
 from golf.physics.shot import simulate
 from golf.physics.state import (
     PERFECT_ACCURACY,
@@ -156,8 +159,23 @@ def _rest_of(
     """
     if timing is None:
         return math.nan, math.nan
+    shot = _shot_for(intent, lie, aim, timing, start)
+    if ground is None:
+        result = simulate(shot, _FAIRWAY_EVERYWHERE, tables, launch_terrain=lie.terrain)
+    else:
+        result = simulate(shot, ground, tables)
+    return rest_offset(shot, result.ball)
+
+
+def _shot_for(
+    intent: Intent,
+    lie: LieClass,
+    aim: int,
+    timing: meter.SwingTiming,
+    start: tuple[int, int] | None,
+) -> ShotInput:
     x, y = start if start is not None else _start(aim)
-    shot = ShotInput(
+    return ShotInput(
         club=intent.club,
         swing_speed=intent.swing_speed,
         power_stop=timing.power_stop,
@@ -171,14 +189,14 @@ def _rest_of(
         y=y,
         frames_to_impact=timing.frames_to_impact or 0,
     )
-    if ground is None:
-        result = simulate(shot, _FAIRWAY_EVERYWHERE, tables, launch_terrain=lie.terrain)
-    else:
-        result = simulate(shot, ground, tables)
-    if result.ball.lie == Lie.OUT_OF_BOUNDS:
+
+
+def rest_offset(shot: ShotInput, ball: BallAtRest) -> tuple[float, float]:
+    """Resolve a rest into across-aim and along-aim offsets."""
+    if ball.lie == Lie.OUT_OF_BOUNDS:
         return math.nan, math.nan
-    dx, dy = result.rest.x - x, result.rest.y - y
-    angle = aim * 2 * math.pi / 256
+    dx, dy = ball.x / 0x10000 - shot.x, signed(ball.y, 32) / 0x10000 - shot.y
+    angle = shot.aim * 2 * math.pi / 256
     across = dx * math.cos(angle) + dy * math.sin(angle)
     along = dx * math.sin(angle) - dy * math.cos(angle)
     return across, along
@@ -192,6 +210,7 @@ def scatter(
     points: int = ERROR_POINTS,
     ground: Ground | None = None,
     start: tuple[int, int] | None = None,
+    physics: native_solver.Physics | None = None,
 ) -> np.ndarray:
     """
     Where `intent` comes to rest under `skill`'s timing errors, as rows of
@@ -201,13 +220,36 @@ def scatter(
     all). The aim error is left out, since a turned shot is its rest turned
     (see the module docstring), near enough for a few steps on real ground.
     """
-    rows = [
-        (
-            *_rest_of(tables, intent, lie, intent.aim, timing, ground, start),
-            probability,
+    timings = swings(tables, intent, False, skill, points)
+    if physics is None:
+        rows = [
+            (
+                *_rest_of(tables, intent, lie, intent.aim, timing, ground, start),
+                probability,
+            )
+            for timing, probability in timings.items()
+        ]
+    else:
+        shots = [
+            _shot_for(intent, lie, intent.aim, timing, start)
+            for timing in timings
+            if timing is not None
+        ]
+        offsets = iter(
+            rest_offset(shot, result)
+            for shot, result in zip(
+                shots,
+                physics.play(shots, None, lie.terrain if ground is None else None),
+                strict=True,
+            )
         )
-        for timing, probability in swings(tables, intent, False, skill, points).items()
-    ]
+        rows = [
+            (
+                *(next(offsets) if timing is not None else (math.nan, math.nan)),
+                probability,
+            )
+            for timing, probability in timings.items()
+        ]
     return np.array(rows, dtype=np.float64).reshape(-1, 3)
 
 
@@ -241,10 +283,17 @@ class LandingTable:
 
     def intent(self, lie: LieClass, index: int, aim: int) -> Intent:
         """Row `index` of `lie`'s intents, played at `aim`."""
-        club, power, accuracy, speed, hi_lo, spin = (
-            int(v) for v in self.intents[lie][index]
-        )
+        club, power, accuracy, speed, hi_lo, spin = self.intents[lie][index].tolist()
         return Intent(club, aim, power, accuracy, speed, hi_lo, Spin(spin))
+
+    def at_aim(self, lie: LieClass, indices: np.ndarray, aim: int) -> list[Intent]:
+        """Materialize selected rows with one NumPy read for the whole batch."""
+        return [
+            Intent(club, aim, power, accuracy, speed, hi_lo, Spin(spin))
+            for club, power, accuracy, speed, hi_lo, spin in self.intents[lie][
+                indices
+            ].tolist()
+        ]
 
     def offsets(self, lie: LieClass, aims: np.ndarray) -> np.ndarray:
         """
@@ -262,18 +311,49 @@ class LandingTable:
 
 
 def _build_part(
-    args: tuple[PhysicsTables, LieClass, int],
+    args: tuple[PhysicsTables, LieClass, int, str | None],
 ) -> tuple[LieClass, int, list[Intent], list[list[tuple[float, float]]]]:
-    tables, lie, club = args
+    tables, lie, club, native_library = args
     held = list(intents(tables, club))
-    rests = [[_rest(tables, intent, lie, aim) for aim in BASE_AIMS] for intent in held]
+    if native_library is None:
+        rests = [
+            [_rest(tables, intent, lie, aim) for aim in BASE_AIMS] for intent in held
+        ]
+    else:
+        physics = native_solver.Physics(native_library, tables, _FAIRWAY_EVERYWHERE)
+        timings = [
+            next(iter(swings(tables, intent, False, PERFECT))) for intent in held
+        ]
+        shots = [
+            _shot_for(intent, lie, aim, timing, None)
+            for intent, timing in zip(held, timings, strict=True)
+            if timing is not None
+            for aim in BASE_AIMS
+        ]
+        offsets = iter(
+            rest_offset(shot, result)
+            for shot, result in zip(
+                shots, physics.play(shots, None, lie.terrain), strict=True
+            )
+        )
+        rests = [
+            [
+                next(offsets) if timing is not None else (math.nan, math.nan)
+                for _ in BASE_AIMS
+            ]
+            for timing in timings
+        ]
     return lie, club, held, rests
 
 
-def build(tables: PhysicsTables, workers: int | None = None) -> LandingTable:
+def build(
+    tables: PhysicsTables, workers: int | None = None, native_library: str | None = None
+) -> LandingTable:
     """Play every entry: about a million shots, spread over `workers` processes."""
     clubs = [*range(15), PUTTER]
-    jobs = [(tables, lie, club) for lie in LIE_CLASSES for club in clubs]
+    jobs = [
+        (tables, lie, club, native_library) for lie in LIE_CLASSES for club in clubs
+    ]
     held: dict[LieClass, list[Intent]] = {lie: [] for lie in LIE_CLASSES}
     rests: dict[LieClass, list[list[tuple[float, float]]]] = {
         lie: [] for lie in LIE_CLASSES
@@ -316,11 +396,13 @@ def load(path: Path) -> LandingTable:
     )
 
 
-def load_or_build(tables: PhysicsTables, workers: int | None = None) -> LandingTable:
+def load_or_build(
+    tables: PhysicsTables, workers: int | None = None, native_library: str | None = None
+) -> LandingTable:
     """The cached table for `tables`, built first if there is none."""
     path = cache_path(tables)
     if path.exists():
         return load(path)
-    table = build(tables, workers)
+    table = build(tables, workers, native_library)
     save(table, path)
     return table
