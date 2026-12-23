@@ -393,7 +393,8 @@ def add_settings_arguments(gen: argparse.ArgumentParser) -> None:
     )
     gen.add_argument(
         "--course",
-        help="the vanilla course of --mode vanilla_course, such as nes_us or jp_uk",
+        help="the course of --mode vanilla_course: a vanilla one, such as nes_us or "
+        "jp_uk, or a community course by its slug, with community among --sources",
     )
     gen.add_argument(
         "--sources",
@@ -403,7 +404,8 @@ def add_settings_arguments(gen: argparse.ArgumentParser) -> None:
     gen.add_argument(
         "--include",
         help="comma-separated kinds of hole to add to the pool beside the original "
-        f"ones: {', '.join(INCLUDABLE)} (default: none)",
+        f"ones: {', '.join(INCLUDABLE)} (default: none); selectors, by tag, author, "
+        "course, kind or lineage, go in a --request file (ADR 0052)",
     )
     gen.add_argument(
         "--exclude-tags", help="comma-separated curation tags to keep out of the pool"

@@ -20,6 +20,7 @@ a stored seed's manifest, issued by whichever release made the seed, for what sh
 finishing the seed need (ADR 0024). See docs/manifest.md and docs/patch_stack.md.
 """
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, TypeGuard
@@ -37,6 +38,7 @@ from .catalog import (
     COMMUNITY,
     DERIVED,
     JP_ROM,
+    KINDS,
     US_ROM,
     Catalog,
     CatalogError,
@@ -48,7 +50,7 @@ from .transforms import TransformError, parse_transform
 from .wind import DIRECTION_PROFILES, SPEED_PROFILES, VANILLA
 from .words import MagicWordsError, check_magic_words
 
-SCHEMA = 8
+SCHEMA = 9
 #: what a stored manifest without `build_version` or `finish_abi_version`, as schema 1's
 #: are, was built with and exposes
 LEGACY_BUILD_VERSION = 1
@@ -60,9 +62,12 @@ ROMS = (US_ROM, JP_ROM)
 SOURCES = (*ROMS, COMMUNITY)
 #: the sources a seed draws from when its settings name none
 DEFAULT_SOURCES = ROMS
-#: the kinds of hole a seed's settings may add to its pool, which otherwise holds no
-#: derived holes (ADR 0044)
+#: the kinds of hole a seed's settings may add to its pool by name, which otherwise holds
+#: no derived holes (ADR 0044)
 INCLUDABLE = (DERIVED,)
+#: what a selector in `include` may ask of a hole; every field it names must match, and a
+#: field given a list matches any of it (ADR 0052)
+INCLUDE_FIELDS = ("tag", "author", "course", "kind", "lineage")
 DEFAULT_MERCY_POINT = 9
 #: the tap-in records the hole as one stroke past the mercy point, in a byte
 MERCY_POINTS = range(1, 255)
@@ -105,6 +110,96 @@ def _strings(value: object, what: str) -> list[str]:
     if len(set(value)) != len(value):
         raise ManifestError(f"{what} lists an entry more than once: {value!r}")
     return value
+
+
+def _include_selector(data: dict, what: str) -> str:
+    """A selector as settings hold it: its canonical JSON, or the kind it names alone."""
+    if not data or not set(data) <= set(INCLUDE_FIELDS):
+        raise ManifestError(
+            f"{what}: a selector names one or more of {', '.join(INCLUDE_FIELDS)}, "
+            f"got {data!r}"
+        )
+    for key, value in data.items():
+        values = value if isinstance(value, list) else [value]
+        if not values or not all(isinstance(item, str) and item for item in values):
+            raise ManifestError(
+                f"{what}: {key} must be a non-empty string or list of them, got {value!r}"
+            )
+        if key == "kind" and not set(values) <= set(KINDS):
+            raise ManifestError(
+                f"{what}: kind must be among {', '.join(KINDS)}, got {value!r}"
+            )
+    if data == {"kind": DERIVED} or data == {"kind": [DERIVED]}:
+        return DERIVED
+    return json.dumps(data, sort_keys=True, separators=(",", ":"))
+
+
+def canonical_include(items: Iterable[object], what: str = "include") -> frozenset[str]:
+    """`include` as settings hold it (ADR 0052): each kind by name, from `INCLUDABLE`,
+    and each selector as its canonical JSON, so equal settings compare equal. A selector
+    asking only for derived holes is the kind."""
+    if isinstance(items, (str, dict)):
+        raise ManifestError(f"{what} must be a list, got {items!r}")
+    found: set[str] = set()
+    for item in items:
+        if isinstance(item, str) and item.startswith("{"):
+            item = json.loads(item)
+        if isinstance(item, dict):
+            found.add(_include_selector(item, what))
+        elif item == COMMUNITY:
+            raise ManifestError(
+                f"{what}: {COMMUNITY} is a source; name it in sources (ADR 0044)"
+            )
+        elif isinstance(item, str) and item in INCLUDABLE:
+            found.add(item)
+        else:
+            raise ManifestError(
+                f"{what}: each is one of {', '.join(INCLUDABLE)} or a selector, "
+                f"got {item!r}"
+            )
+    return frozenset(found)
+
+
+def include_selectors(include: Iterable[str]) -> tuple[dict, ...]:
+    """Each of a canonical `include` as a selector: a kind is `{"kind": <kind>}`."""
+    return tuple(
+        json.loads(item) if item.startswith("{") else {"kind": item}
+        for item in sorted(include)
+    )
+
+
+def include_to_json(include: Iterable[str]) -> list:
+    """A canonical `include` as settings write it: the kinds, then the selectors."""
+    include = set(include)
+    return [kind for kind in INCLUDABLE if kind in include] + [
+        json.loads(item) for item in sorted(include) if item.startswith("{")
+    ]
+
+
+def _includes(value: object) -> frozenset[str]:
+    """`include` as a manifest writes it: kinds and selectors, none twice."""
+    if not isinstance(value, list):
+        raise ManifestError(f"include must be a list, got {value!r}")
+    found = canonical_include(value)
+    if len(found) != len(value):
+        raise ManifestError(f"include lists an entry more than once: {value!r}")
+    return found
+
+
+def _stored_include(value: object) -> frozenset[str]:
+    """A stored seed's `include`: kinds by name, whatever this release knows of them,
+    and from schema 9 selectors (ADR 0052), held as `canonical_include` holds them."""
+    if not isinstance(value, list):
+        raise ManifestError(f"include must be a list, got {value!r}")
+    found = set()
+    for item in value:
+        if isinstance(item, dict):
+            found |= canonical_include([item])
+        elif isinstance(item, str) and item:
+            found.add(item)
+        else:
+            raise ManifestError(f"include: bad entry {item!r}")
+    return frozenset(found)
 
 
 def _check_mercy(mercy_point: object) -> None:
@@ -299,7 +394,8 @@ class Settings:
     prng_seed: str | None = None
     #: where the pool's holes may come from, a non-empty selection of `SOURCES`
     sources: frozenset[str] = frozenset(DEFAULT_SOURCES)
-    #: the kinds of hole added to the pool beside the original ones, from `INCLUDABLE`
+    #: the holes added to the pool beside those in it by default: kinds from
+    #: `INCLUDABLE`, and selectors (ADR 0052), held as `canonical_include` gives them
     include: frozenset[str] = frozenset()
     exclude_tags: frozenset[str] = frozenset()
     allow_family_repeats: bool = False
@@ -324,7 +420,7 @@ class Settings:
 
     def __post_init__(self):
         object.__setattr__(self, "sources", frozenset(self.sources))
-        object.__setattr__(self, "include", frozenset(self.include))
+        object.__setattr__(self, "include", canonical_include(self.include))
         object.__setattr__(self, "exclude_tags", frozenset(self.exclude_tags))
         if self.prng_seed is not None and not (
             isinstance(self.prng_seed, str) and self.prng_seed
@@ -335,14 +431,6 @@ class Settings:
         if not self.sources or not self.sources <= set(SOURCES):
             raise ManifestError(
                 f"sources must be a non-empty selection of {list(SOURCES)}, got {list(self.sources)}"
-            )
-        if COMMUNITY in self.include:
-            raise ManifestError(
-                f"include: {COMMUNITY} is a source; name it in sources (ADR 0044)"
-            )
-        if not self.include <= set(INCLUDABLE):
-            raise ManifestError(
-                f"include must be a selection of {list(INCLUDABLE)}, got {sorted(self.include)}"
             )
         if not all(isinstance(tag, str) and tag for tag in self.exclude_tags):
             raise ManifestError(
@@ -401,7 +489,7 @@ class Settings:
         return {
             "prng_seed": self.prng_seed,
             "sources": [source for source in SOURCES if source in self.sources],
-            "include": [kind for kind in INCLUDABLE if kind in self.include],
+            "include": include_to_json(self.include),
             "exclude_tags": sorted(self.exclude_tags),
             "allow_family_repeats": self.allow_family_repeats,
             "constraints": [rule.to_json() for rule in self.constraints],
@@ -425,7 +513,7 @@ class Settings:
         return cls(
             prng_seed=data["prng_seed"],
             sources=frozenset(_strings(data["sources"], "sources")),
-            include=frozenset(_strings(data["include"], "include")),
+            include=_includes(data["include"]),
             exclude_tags=frozenset(_strings(data["exclude_tags"], "exclude_tags")),
             allow_family_repeats=data["allow_family_repeats"],
             constraints=tuple(constraints),
@@ -895,7 +983,7 @@ class StoredSettings:
         else:
             draw_rule = StoredDrawRule()
         sources = frozenset(_strings(_field(data, "sources", "settings"), "sources"))
-        include = frozenset(_strings(data.get("include", []), "include"))
+        include = _stored_include(data.get("include", []))
         if COMMUNITY in include:
             sources, include = sources | {COMMUNITY}, include - {COMMUNITY}
         return cls(

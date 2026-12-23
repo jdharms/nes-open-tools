@@ -1,11 +1,12 @@
 +++
-status = "accepted"
-date = 2026-12-05
+status = "superseded"
+date = 2026-12-23
 area = "randomizer"
 permanent = false
 revisit_when = "a kind of hole other than derived needs an opt-in, or a hole needs to belong to more than one source"
 drafted_by = "Claude"
 supersedes = [23]
+superseded_by = 52
 +++
 
 # Community holes are a source beside the two ROMs, and include names only derived holes

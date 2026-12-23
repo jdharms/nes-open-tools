@@ -34,7 +34,7 @@ from .catalog import (
     content_hash,
     course_lineage,
 )
-from .curation import CurationSnapshot
+from .curation import NEW_TAG, CurationSnapshot
 from .derive import check_hole, transform_problems, visible
 
 #: where an index keeps its community holes, relative to its own directory
@@ -63,6 +63,11 @@ class Publication:
     def entries(self) -> list[CatalogEntry]:
         return [self.catalog[hole_id] for hole_id in sorted(self.files)]
 
+    @property
+    def lineages(self) -> list[str]:
+        """Every lineage published, the unchanged holes of a course included."""
+        return sorted({hole_id.lineage for hole_id in [*self.files, *self.unchanged]})
+
     def path_for(self, hole_id: HoleId) -> Path:
         source = self.catalog[hole_id].source
         assert isinstance(source, FileSource)
@@ -80,6 +85,34 @@ class Publication:
             path.parent.mkdir(parents=True, exist_ok=True)
             self.files[hole_id].save(str(path))
         self.catalog.save(index)
+
+
+def curate_published(
+    curation: CurationSnapshot,
+    publication: Publication,
+    *,
+    out_of_default_pool: bool = False,
+    tags: tuple[str, ...] = (),
+) -> CurationSnapshot:
+    """Curation with every lineage published left out of the default pool, and given
+    `tags`, as asked (ADR 0052). Each record keeps whatever else it says; nothing is put
+    back into the default pool. Publishing writes the two together, since a hole meant
+    to stay out of the default pool would otherwise be drawn until its record existed."""
+    if NEW_TAG in tags:
+        raise PublishError(
+            f"tag {NEW_TAG!r} goes with the dated list; use golf-community new add"
+        )
+    if any(not tag for tag in tags):
+        raise PublishError("a tag is a non-empty string")
+    for lineage in publication.lineages:
+        record = curation.for_hole(lineage)
+        changed = replace(
+            record,
+            tags=record.tags | set(tags),
+            default_pool=record.default_pool and not out_of_default_pool,
+        )
+        curation = curation.with_record(lineage, changed)
+    return curation
 
 
 def community_file(hole_id: HoleId) -> str:
@@ -305,7 +338,7 @@ def check_community(
 
     Each one must load to its content hash from where publishing puts it, and be a hole
     a seed could be built with, through every transform. Every credit, a course's
-    included, must be a registered author, and every loose hole drawable now must have a
+    included, must be a registered author, and every loose hole live now must have a
     display name in curation, which the rangefinder lists it by.
     """
     store = HoleStore()

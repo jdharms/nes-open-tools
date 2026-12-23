@@ -19,6 +19,7 @@ from golf.randomizer.catalog import (
 from golf.randomizer.community import (
     PublishError,
     check_community,
+    curate_published,
     load_course_folder,
     publish_course,
     publish_hole,
@@ -245,6 +246,54 @@ class TestPublishCourse:
             made.save(str(tmp_path / f"hole_{number:02d}.json"))
         (tmp_path / "georgia_pines.json").write_text("{}")  # a recipe beside them
         assert sorted(load_course_folder(tmp_path)) == list(range(1, 19))
+
+
+class TestCuratePublished:
+    def publication(self, index):
+        return publish_course(
+            Catalog.load(index),
+            course_holes(),
+            "pnp",
+            root=index.parent,
+            authors=AUTHORS,
+            name="Pitch and Putt",
+            author=AUTHOR,
+        )
+
+    def test_leaves_every_hole_out_of_the_default_pool_and_tags_it(self, index):
+        before = CurationSnapshot({"pnp/03": HoleCuration(family="threes")})
+        curation = curate_published(
+            before,
+            self.publication(index),
+            out_of_default_pool=True,
+            tags=("pitch_and_putt",),
+        )
+        records = [curation.for_hole(f"pnp/{n:02d}") for n in range(1, 19)]
+        assert {record.default_pool for record in records} == {False}
+        assert {record.tags for record in records} == {frozenset({"pitch_and_putt"})}
+        assert records[2].family == "threes"
+
+    def test_asks_nothing_and_changes_nothing(self, index):
+        assert curate_published(NAMED, self.publication(index)) == NAMED
+
+    def test_never_puts_a_hole_back_into_the_default_pool(self, index):
+        out = CurationSnapshot({"pnp/01": HoleCuration(default_pool=False)})
+        curation = curate_published(out, self.publication(index), tags=("x",))
+        assert not curation.for_hole("pnp/01").default_pool
+
+    def test_refuses_the_new_tag(self, index):
+        with pytest.raises(PublishError, match="new add"):
+            curate_published(NAMED, self.publication(index), tags=("new",))
+
+    def test_covers_a_courses_unchanged_holes(self, index):
+        publish_whole(index, course_holes(), "pnp", name="P", author=AUTHOR)
+        holes = course_holes()
+        holes[5] = hole(25)
+        republished = publish_course(
+            Catalog.load(index), holes, "pnp", root=index.parent, authors=AUTHORS
+        )
+        assert len(republished.files) == 1
+        assert len(republished.lineages) == 18
 
 
 class TestIndex:

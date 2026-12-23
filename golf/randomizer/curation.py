@@ -27,7 +27,7 @@ EXPERT_TAG = "expert"
 #: the tag on a recently published community hole, which the `new_min` rule counts and
 #: `golf-community new` sets and clears with its dated list (ADR 0042)
 NEW_TAG = "new"
-_FIELDS = {"tags", "drawable", "family", "display_name"}
+_FIELDS = {"tags", "default_pool", "family", "display_name"}
 
 
 class CurationError(CatalogError):
@@ -41,10 +41,13 @@ class HoleCuration:
     `family` groups holes a person has judged to be the same hole in different releases or
     tee setups, such as a vanilla hole and its Mario Open twin. Every hole with the same
     label is in the same family; a hole is in at most one.
+
+    `default_pool` False leaves the hole out of the pool unless a seed's settings include
+    it, or a course mode plays its course (ADR 0052). It says nothing against the hole.
     """
 
     tags: frozenset[str] = frozenset()
-    drawable: bool = True
+    default_pool: bool = True
     family: str | None = None
     display_name: str | None = None
 
@@ -52,8 +55,8 @@ class HoleCuration:
         data: dict = {}
         if self.tags:
             data["tags"] = sorted(self.tags)
-        if not self.drawable:
-            data["drawable"] = False
+        if not self.default_pool:
+            data["default_pool"] = False
         if self.family is not None:
             data["family"] = self.family
         if self.display_name is not None:
@@ -72,9 +75,9 @@ def _record_from_json(lineage: str, data: dict) -> HoleCuration:
         isinstance(tag, str) and tag for tag in tags
     ):
         raise CurationError(f"{lineage}: tags must be a list of non-empty strings")
-    drawable = data.get("drawable", True)
-    if not isinstance(drawable, bool):
-        raise CurationError(f"{lineage}: drawable must be true or false")
+    default_pool = data.get("default_pool", True)
+    if not isinstance(default_pool, bool):
+        raise CurationError(f"{lineage}: default_pool must be true or false")
     family = data.get("family")
     if family is not None and not (
         isinstance(family, str) and FAMILY_PATTERN.fullmatch(family)
@@ -83,7 +86,7 @@ def _record_from_json(lineage: str, data: dict) -> HoleCuration:
     display_name = data.get("display_name")
     if display_name is not None and not isinstance(display_name, str):
         raise CurationError(f"{lineage}: display_name must be a string")
-    return HoleCuration(frozenset(tags), drawable, family, display_name)
+    return HoleCuration(frozenset(tags), default_pool, family, display_name)
 
 
 @dataclass(frozen=True)

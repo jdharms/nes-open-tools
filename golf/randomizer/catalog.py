@@ -3,7 +3,7 @@ The hole catalog: every hole a randomizer seed can reference, under ids that nev
 
 No id is ever removed or given another hole. An entry binds an id to one hole's content,
 through a content hash, and to its provenance. Nothing here steers generation: tags,
-retirement and families are curation (`golf.randomizer.curation`). A change that matters
+the default pool and families are curation (`golf.randomizer.curation`). A change that matters
 to play is a new version of its lineage, `nes_uk/01@2`; anything else may be corrected in
 place, since a seed keeps the holes it was built with (ADR 0024). See docs/catalog.md.
 
@@ -468,6 +468,27 @@ class Catalog:
         for entry in self:
             highest[entry.id.lineage] = entry  # iteration is sorted, so versions ascend
         return {lineage: entry for lineage, entry in highest.items() if entry.live}
+
+    def course_of(self, entry: CatalogEntry) -> str | None:
+        """The course a hole is from, as its lineages name it: a vanilla hole's
+        (`jp_uk`), a derived hole's base's, or a listed community course's
+        (`georgia_pines`). None for a loose community hole."""
+        if isinstance(entry.source, DerivedSource):
+            entry = entry.source.base
+        owner = entry.id.lineage.split("/")[0]
+        if entry.kind == VANILLA or owner in self.courses:
+            return owner
+        return None
+
+    def course_hole(self, entry: CatalogEntry) -> int | None:
+        """The hole's number on the course `course_of` names, None with no course."""
+        if isinstance(entry.source, DerivedSource):
+            entry = entry.source.base
+        if isinstance(entry.source, RomSource):
+            return entry.source.hole
+        if self.course_of(entry) is None:
+            return None
+        return int(entry.id.lineage.split("/")[1])
 
 
 class HoleStore:

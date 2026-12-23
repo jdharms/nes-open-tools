@@ -36,7 +36,8 @@ Version 1 is written without a suffix, and `nes_uk/01@1` parses to the same id.
   too: a corrected extraction of `nes_uk/01` that plays differently is `nes_uk/01@2`.
   Stats group a lineage's versions or split them, so a version is how a change shows in
   them. Anything else about an entry may be corrected in place.
-- **Only the highest version of a lineage is drawable.** Supersession never rolls back:
+- **Only the highest version of a lineage is live.** Only it can be drawn, and
+  supersession never rolls back:
   to undo version 2, publish version 3 with version 1's content.
 
 ## The index
@@ -99,7 +100,7 @@ Guarantees, enforced by `tests/meta/test_catalog_ids.py` and the loader:
    back. Its id stays reserved, and seeds that used it remain downloadable from their
    stored unfinished IPS. `HoleStore.load` refuses a withdrawn entry unless asked with
    `even_withdrawn`, which is for reading a hole a seed already holds. A lineage whose highest version is withdrawn has nothing
-   drawable, and nor has a hole derived from a withdrawn base. A withdrawn entry's content
+   live, and nor has a hole derived from a withdrawn base. A withdrawn entry's content
    may be published again under any lineage; no two live entries hold the same content.
 
 ## The content hash
@@ -125,13 +126,27 @@ new version is published:
 | Field | Default | Meaning |
 |---|---|---|
 | `tags` | none | Labels pool filters match on, and `expert` and `new`, below |
-| `drawable` | true | False retires the lineage from new seeds |
+| `default_pool` | true | False leaves the lineage out of the default pool (below) |
 | `family` | none | Holes judged to be the same hole |
 | `display_name` | none | Name for the seed page |
 
-An uncurated lineage gets the defaults, so a new catalog entry is drawable with no tags.
+An uncurated lineage gets the defaults, so a new catalog entry is in the default pool
+with no tags.
 Unknown fields and versioned keys are load errors, and a test checks that every curated
 lineage exists in the index.
+
+**The default pool** is the holes a seed draws from before its settings `include` any
+(ADR 0052): every live original hole from the seed's `sources` whose record leaves
+`default_pool` alone. `"default_pool": false` keeps a hole out of it without saying
+anything against the hole. A seed draws it only when its settings `include` it, by tag,
+author, course, kind or lineage ([manifest.md](manifest.md), **Settings**), or when a
+course mode plays its course. It is for holes that lose what makes them work when drawn
+one at a time, such as a pitch-and-putt course's, and for the holes of a course that
+are kept out of random draws. Such set pieces are also tagged for what they are
+(`pitch_and_putt`), so a seed including an author's or a course's holes broadly can
+exclude them by tag. Withdrawal, not this, is how a hole stops being played at all.
+`golf-community` publishes with `--out-of-default-pool` and `--tag` to write both in the
+same step ([community_holes.md](community_holes.md)).
 
 **The `expert` tag** marks an expert hole, which the `expert_cap` rule limits on each
 nine ([manifest.md](manifest.md), **The expert cap**). It is on the 21 Mario Open holes that

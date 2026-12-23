@@ -329,7 +329,7 @@ says so, a ROM playtested. Items 1 to 6 build the library; 7 onward build the si
 3. **Manifest and generation.** Done: `golf/randomizer/manifest.py`, `pool.py`,
    `generate.py`, `music.py` and `words.py`. The manifest's version fields, settings and
    concrete course with club rules and magic words, and its strict JSON; the pool from
-   sources, curation tags, the newest drawable version of each lineage and families;
+   sources, curation tags, the newest live version of each lineage and families;
    `generate(catalog, curation, settings) -> Manifest`, which composes eighteen holes
    that keep the settings' rules (`rules.py`, `compose.py` and `solver.py`;
    `docs/generation_rewrite.md`) and mixes the course found (ADR 0025), chooses the music, derives the wind seeds and draws the

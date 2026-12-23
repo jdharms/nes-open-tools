@@ -14,12 +14,12 @@ from golf.randomizer.curation import (
 def test_uncurated_holes_get_the_default_record():
     snapshot = CurationSnapshot.from_json({"nes_uk/01": {"tags": ["dogleg"]}})
     assert snapshot.for_hole("nes_us/07") == HoleCuration()
-    assert HoleCuration().drawable
+    assert HoleCuration().default_pool
 
 
 def test_records_apply_to_every_version_of_a_lineage():
     snapshot = CurationSnapshot.from_json(
-        {"dharms/cliffside": {"family": "cliffs", "drawable": False}}
+        {"dharms/cliffside": {"family": "cliffs", "default_pool": False}}
     )
     assert snapshot.for_hole("dharms/cliffside@3") == snapshot.for_hole(
         "dharms/cliffside"
@@ -37,7 +37,7 @@ def test_rejects_versioned_keys():
     [
         {"tag": ["dogleg"]},
         {"tags": "dogleg"},
-        {"drawable": "no"},
+        {"default_pool": "no"},
         {"family": "Not A Slug"},
         {"display_name": 7},
         ["dogleg"],
@@ -74,7 +74,7 @@ def test_round_trip():
     data = {
         "a/b": {
             "tags": ["x"],
-            "drawable": False,
+            "default_pool": False,
             "family": "f",
             "display_name": "Cliffs",
         }
@@ -91,7 +91,13 @@ def test_checked_in_curation_names_only_catalog_lineages():
 def test_save_round_trips_through_load(tmp_path):
     path = tmp_path / "nested" / "curation.json"
     snapshot = CurationSnapshot.from_json(
-        {"nes_uk/01": {"family": "nes_uk_01", "tags": ["dogleg"], "drawable": False}}
+        {
+            "nes_uk/01": {
+                "family": "nes_uk_01",
+                "tags": ["dogleg"],
+                "default_pool": False,
+            }
+        }
     )
     snapshot.save(path)
     assert CurationSnapshot.load(path) == snapshot

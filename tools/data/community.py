@@ -9,14 +9,16 @@ next version (docs/community_holes.md, ADR 0027). Every credit is an author slug
 the registry, data/catalog/authors.json (ADR 0041).
 
   hole      publish one hole under its author, <author>/<slug>
-  course    publish a community course's folder of 18 holes as <course>/01-18
+  course    publish a community course's folder of 18 holes as <course>/01-18; either
+            may leave what it publishes out of the default pool and tag it, writing
+            curation in the same step (ADR 0052)
   withdraw  withdraw every version of a community hole, at its author's request or
             for an editorial reason (ADR 0045)
   new       list, add or roll off the new holes: the community holes tagged new, which
             the new_min rule counts, with the date each was added (ADR 0042)
   check     every community hole loads to its hash, takes every transform, credits a
             registered author and, if loose, has a display name; the new tags and the
-            new holes list agree
+            new holes list agree. It lists the holes out of the default pool
 """
 
 import argparse
@@ -32,6 +34,7 @@ from golf.randomizer.community import (
     Publication,
     check_community,
     community_entries,
+    curate_published,
     load_course_folder,
     publish_course,
     publish_hole,
@@ -51,6 +54,7 @@ examples:
   golf-community hole courses/community/pinesfan/island_green.json pinesfan/island_green --dry-run
   golf-community course courses/community/georgia_pines georgia_pines --name "Georgia Pines" --author pinesfan --dry-run
   golf-community course courses/community/georgia_pines georgia_pines
+  golf-community course courses/community/pitch_and_putt pitch_and_putt --name "Pitch and Putt" --author c0007 --out-of-default-pool --tag pitch_and_putt --dry-run
   golf-community withdraw pinesfan/island_green --dry-run
   golf-community new list
   golf-community new add pinesfan/island_green pinesfan/long_carry --dry-run
@@ -72,14 +76,35 @@ def describe(publication: Publication) -> None:
 
 def finish(publication: Publication, args: argparse.Namespace) -> int:
     describe(publication)
+    before = CurationSnapshot.load(args.curation)
+    curation = curate_published(
+        before,
+        publication,
+        out_of_default_pool=args.out_of_default_pool,
+        tags=tuple(args.tag),
+    )
+    records = [curation.for_hole(lineage) for lineage in publication.lineages]
+    out = [
+        lineage
+        for lineage, record in zip(publication.lineages, records, strict=True)
+        if not record.default_pool
+    ]
+    if out:
+        print(f"out of the default pool: {', '.join(out)}")
+    if args.tag:
+        print(f"tagged {', '.join(sorted(set(args.tag)))}: {len(records)} holes")
     paths = [str(publication.path_for(hole_id)) for hole_id in publication.files]
+    curated = curation != before
+    also = f" and {args.curation}" if curated else ""
     if args.dry_run:
-        print(f"would write {len(paths)} hole files and {args.catalog}")
+        print(f"would write {len(paths)} hole files, {args.catalog}{also}")
         return 0
     publication.write(args.catalog)
+    if curated:
+        curation.save(args.curation)
     print(
-        f"wrote {len(paths)} hole files and {args.catalog} (version "
-        f"{publication.catalog.version})"
+        f"wrote {len(paths)} hole files, {args.catalog} (version "
+        f"{publication.catalog.version}){also}"
     )
     return 0
 
@@ -183,11 +208,33 @@ def cmd_check(args: argparse.Namespace) -> int:
         print(problem, file=sys.stderr)
     if problems:
         return 1
+    live = {entry.id.lineage for entry in community_entries(catalog) if entry.live}
+    out = sorted(
+        lineage for lineage in live if not curation.for_hole(lineage).default_pool
+    )
     print(
         f"{len(community_entries(catalog))} community holes in "
         f"{len(catalog.courses)} courses and loose, no problems"
     )
+    if out:
+        print(f"{len(out)} out of the default pool: {', '.join(out)}")
     return 0
+
+
+def add_curation_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--out-of-default-pool",
+        action="store_true",
+        help="leave every hole published out of the default pool, so a seed draws it "
+        "only when its settings include it or a course mode plays its course (ADR "
+        "0052); a later publish without it changes nothing",
+    )
+    command.add_argument(
+        "--tag",
+        action="append",
+        default=[],
+        help="a curation tag for every hole published, e.g. pitch_and_putt; repeatable",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -209,8 +256,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--curation",
         type=Path,
         default=DEFAULT_CURATION,
-        help="curation file, which check reads loose holes' display names from and "
-        "new adds and removes the new tag in",
+        help="curation file, which check reads loose holes' display names from, new "
+        "adds and removes the new tag in, and publishing writes --out-of-default-pool "
+        "and --tag to",
     )
     parser.add_argument(
         "--new-holes",
@@ -230,6 +278,7 @@ def build_parser() -> argparse.ArgumentParser:
     hole.add_argument(
         "--dry-run", action="store_true", help="report without writing anything"
     )
+    add_curation_options(hole)
     hole.set_defaults(func=cmd_hole)
 
     course = commands.add_parser("course", help="publish a community course's 18 holes")
@@ -248,6 +297,7 @@ def build_parser() -> argparse.ArgumentParser:
     course.add_argument(
         "--dry-run", action="store_true", help="report without writing anything"
     )
+    add_curation_options(course)
     course.set_defaults(func=cmd_course)
 
     withdraw = commands.add_parser(

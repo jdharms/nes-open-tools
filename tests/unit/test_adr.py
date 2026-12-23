@@ -177,6 +177,19 @@ def test_accepting_a_successor_supersedes_its_predecessor(adr_dir):
     assert adr.problems([first, second]) == []
 
 
+def test_a_successor_may_itself_be_superseded(adr_dir):
+    for number in (1, 2, 3):
+        _write(adr_dir, number, supersedes=(number - 1,) if number > 1 else ())
+        _accept(adr_dir, number)
+    first, second, third = adr.load_all(adr_dir)
+    assert (first.status, second.status, third.status) == (
+        "superseded",
+        "superseded",
+        "accepted",
+    )
+    assert adr.problems([first, second, third]) == []
+
+
 def test_a_status_change_keeps_the_rest_of_the_record(adr_dir):
     path = _write(adr_dir, 1)
     before = path.read_text()

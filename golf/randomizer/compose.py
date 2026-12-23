@@ -33,10 +33,9 @@ import json
 import random
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from functools import cached_property
 
 from . import solver
-from .catalog import CatalogEntry, DerivedSource, RomSource
+from .catalog import CatalogEntry
 from .pool import Pool
 from .rules import HOLES, SLOT, Rule, bounds, expand, one_scope, scopes, slot_bound
 
@@ -79,28 +78,10 @@ class Candidate:
     entry: CatalogEntry
     family: str
     tags: frozenset[str]
-
-    @cached_property
-    def origin(self) -> RomSource | None:
-        """Where in a vanilla ROM the hole, or the hole it is derived from, comes from."""
-        source = self.entry.source
-        if isinstance(source, DerivedSource):
-            source = source.base.source
-        return source if isinstance(source, RomSource) else None
-
-    @cached_property
-    def course(self) -> str | None:
-        """The vanilla course the hole is from, as its lineages name it (`jp_uk`)."""
-        entry = self.entry
-        if isinstance(entry.source, DerivedSource):
-            entry = entry.source.base
-        if not isinstance(entry.source, RomSource):
-            return None
-        return entry.id.lineage.split("/")[0]
-
-    @property
-    def original_hole(self) -> int | None:
-        return self.origin.hole if self.origin is not None else None
+    #: the course the hole is from, as its lineages name it (`jp_uk`, `georgia_pines`),
+    #: and its number there; None for a hole from no course (`Catalog.course_of`)
+    course: str | None = None
+    original_hole: int | None = None
 
     def key(self, name: str) -> object:
         """What a selector or `limit` reads. None is a hole with no such thing, which
@@ -154,7 +135,12 @@ class Problem:
         self.pool = pool
         self.rules = tuple(Rule.parse(rule) for rule in rules)
         self.candidates = [
-            Candidate(member, family.key, pool.tags.get(member.id, frozenset()))
+            Candidate(
+                member,
+                family.key,
+                pool.tags.get(member.id, frozenset()),
+                *pool.places.get(member.id, (None, None)),
+            )
             for family in pool.families
             for member in family.members
         ]

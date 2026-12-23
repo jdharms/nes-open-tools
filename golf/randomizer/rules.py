@@ -53,6 +53,9 @@ NATURAL_PARS = range(68, 77)
 EXECUTIVE_FOURS = range(2, 7)
 #: the rules that each make a course of one shape; settings name exactly one
 MODES = ("standard", "natural_par", "executive", "par_3", "vanilla_course")
+#: the mode that plays one course's holes, each at its own number: a vanilla course or a
+#: community course. It plays the course whole, whatever curation says (ADR 0052)
+VANILLA_COURSE = "vanilla_course"
 
 #: what `limit` can group holes by
 KEYS = ("family",)
@@ -483,22 +486,23 @@ def _slot(data: Mapping) -> list[dict]:
 
 
 @_register(
-    "vanilla_course",
-    "a vanilla course's holes, each in its own slot",
+    VANILLA_COURSE,
+    "a vanilla or community course's holes, each in its own slot",
     expand=True,
     public=True,
 )
 def _vanilla_course(data: Mapping) -> list[dict]:
-    _fields(data, "vanilla_course", ("course",))
+    _fields(data, VANILLA_COURSE, ("course",))
     if not isinstance(data["course"], str):
-        raise RuleError(f"vanilla_course course: got {data['course']!r}")
+        raise RuleError(f"{VANILLA_COURSE} course: got {data['course']!r}")
     return [
         {
             "rule": "slot",
             "hole": list(range(1, HOLES + 1)),
             "where": {
                 "course": data["course"],
-                "kind": "vanilla",
+                # a course's own holes, not the holes derived from them
+                "kind": ["community", "vanilla"],
                 "original_hole": SLOT,
             },
         }

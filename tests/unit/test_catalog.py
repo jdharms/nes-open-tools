@@ -16,6 +16,9 @@ from golf.randomizer.catalog import (
     Catalog,
     CatalogEntry,
     CatalogError,
+    CommunityCourse,
+    DerivedSource,
+    FileSource,
     HoleId,
     HoleStore,
     RomSource,
@@ -267,3 +270,25 @@ class TestCheckedInIndex:
             check_community(Catalog.load(), Authors.load(), CurationSnapshot.load())
             == []
         )
+
+
+def test_a_hole_is_placed_on_its_vanilla_or_community_course():
+    def hole(lineage: str, source) -> CatalogEntry:
+        return CatalogEntry(HoleId.parse(lineage), source, "0" * 64, 4, 400, "N")
+
+    vanilla = hole("nes_uk/07", RomSource(US_ROM, "uk", 7))
+    entries = [
+        vanilla,
+        hole("jdharms/nes_uk_07_short", DerivedSource(vanilla, "derived/x.json")),
+        hole("pines/12", FileSource("community/pines/12.json")),
+        hole("c0004/the_otter", FileSource("community/c0004/the_otter.json")),
+    ]
+    catalog = Catalog(
+        1, {entry.id: entry for entry in entries}, {"pines": CommunityCourse("P", "a")}
+    )
+    assert [(catalog.course_of(e), catalog.course_hole(e)) for e in entries] == [
+        ("nes_uk", 7),
+        ("nes_uk", 7),
+        ("pines", 12),
+        (None, None),
+    ]

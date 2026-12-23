@@ -273,7 +273,8 @@ def problems(adrs: list[Adr]) -> list[str]:
                     f"{adr.label} is superseded by {successor.label}, "
                     "which doesn't list it in supersedes"
                 )
-            elif successor.status != "accepted":
+            # a successor superseded in turn was accepted when it replaced this one
+            elif successor.status not in ("accepted", "superseded"):
                 found.append(
                     f"{adr.label} is superseded by {successor.label}, "
                     "which isn't accepted"

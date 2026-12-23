@@ -486,7 +486,7 @@ class TestIndex:
         with pytest.raises(CatalogError, match=message):
             Catalog.from_json(data)
 
-    def test_a_derived_hole_whose_base_is_withdrawn_is_not_drawable(self, published):
+    def test_a_derived_hole_whose_base_is_withdrawn_is_not_live(self, published):
         store, index, _, _ = published
         data = self.data(published)
         data["holes"]["nes_us/02"]["withdrawn"] = True

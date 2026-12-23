@@ -83,7 +83,7 @@ def test_family_set_refuses_a_lineage_the_catalog_lacks(curation):
     before = curation.read_text()
     completed = run("--curation", curation, "family", "set", "f", "nes_uk/99")
     assert completed.returncode == 1
-    assert "not a drawable lineage" in completed.stderr
+    assert "not a live lineage" in completed.stderr
     assert curation.read_text() == before
 
 
