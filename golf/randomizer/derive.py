@@ -36,7 +36,7 @@ from .catalog import (
     content_hash,
 )
 from .curation import CurationSnapshot, HoleCuration
-from .transforms import TRANSFORMS, TransformError, parse_transform
+from .transforms import TRANSFORMS, TransformError, examples, parse_transform
 from .twins import suggested_label
 
 #: where an index keeps its deltas, relative to its own directory
@@ -152,13 +152,8 @@ def transform_problems(hole: HoleData) -> list[str]:
     as built (ADR 0021), so only a transform that cannot run is a problem.
     """
     problems = []
-    for name, transform in TRANSFORMS.items():
-        texts = (
-            [f"{name}:{seed}" for seed in TRANSFORM_SEEDS]
-            if transform.seeded
-            else [name]
-        )
-        for text in texts:
+    for name in TRANSFORMS:
+        for text in examples(name, TRANSFORM_SEEDS):
             try:
                 parse_transform(text)(hole)
             except TransformError as problem:

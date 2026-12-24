@@ -410,7 +410,7 @@ averaged, with no wind.
   Recency belongs in the index.
 - **Only rounds with a full bag are fitted** (jdharms, 2026-12-03; ADR 0039). The model
   knows nothing of clubs, so a round on a seed whose club rules ban clubs, cap the bag
-  below 14 or require one, from Ten-Club Thursday's 10 clubs to a practice seed's two,
+  below 14 or require one, such as a practice seed's two,
   would teach it its holes are harder than they are. About one round in eleven, they
   still count toward how many rounds a player has played. Without them the model
   predicts the other rounds better on held-out seeds. Whether a seed's rating should

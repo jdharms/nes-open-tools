@@ -25,6 +25,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, TypeGuard
 
+from golf.algorithms.hazards import WATER_CHANCE
 from golf.core.patches.clubhouse_roof import ROOF_COLORS
 from golf.core.patches.peach_dress import DRESS_COLORS
 from golf.core.patches.signpost_color import SIGNPOST_COLORS
@@ -381,6 +382,7 @@ _SETTINGS_KEYS = (
     "wind_direction_profile",
     "mirror_chance",
     "hazard_chance",
+    "water_chance",
     "music",
     "mercy_point",
     "clubs",
@@ -412,6 +414,9 @@ class Settings:
     #: whole percent; each hole is rolled on its own
     mirror_chance: int = 0
     hazard_chance: int = 0
+    #: each hazard's chance of coming out water, rather than sand, on a hole whose hazards
+    #: are shuffled, as a whole percent (ADR 0053)
+    water_chance: int = WATER_CHANCE
     #: a music slug, or "random"
     music: str = RANDOM
     #: the stroke a hole ends on with a tap-in; None leaves the patch out
@@ -466,6 +471,7 @@ class Settings:
             )
         _check_chance("mirror_chance", self.mirror_chance)
         _check_chance("hazard_chance", self.hazard_chance)
+        _check_chance("water_chance", self.water_chance)
         _check_mercy(self.mercy_point)
         if not isinstance(self.clubs, ClubRules):
             raise ManifestError(f"clubs must be ClubRules, got {self.clubs!r}")
@@ -497,6 +503,7 @@ class Settings:
             "wind_direction_profile": self.wind_direction_profile,
             "mirror_chance": self.mirror_chance,
             "hazard_chance": self.hazard_chance,
+            "water_chance": self.water_chance,
             "music": self.music,
             "mercy_point": self.mercy_point,
             "clubs": self.clubs.to_json(),
@@ -521,6 +528,7 @@ class Settings:
             wind_direction_profile=data["wind_direction_profile"],
             mirror_chance=data["mirror_chance"],
             hazard_chance=data["hazard_chance"],
+            water_chance=data["water_chance"],
             music=data["music"],
             mercy_point=data["mercy_point"],
             clubs=ClubRules.from_json(data["clubs"]),
@@ -821,7 +829,7 @@ class Manifest:
 # - a field this release does not read is ignored, whatever schema added it;
 # - a field some schema lacked takes the value that schema's seeds had: no `build_version`
 #   or `finish_abi_version` is 1, no `draw_rule` or `constraints` is a uniform draw, no
-#   wind profile is `vanilla`, no `include` is none, and a hole without wind anchors has
+#   wind profile is `vanilla`, no `include` is none, no `water_chance` is 35, and a hole without wind anchors has
 #   the ones its wind seed deals;
 # - a schema 4 to 7 seed's `include` of `community` is read as `community` among its
 #   `sources`, where schema 8 names it (ADR 0044);
@@ -936,6 +944,7 @@ class StoredSettings:
     wind_direction_profile: str = VANILLA
     mirror_chance: int = 0
     hazard_chance: int = 0
+    water_chance: int = WATER_CHANCE
 
     @property
     def mode(self) -> str:
@@ -960,7 +969,12 @@ class StoredSettings:
         if par is not None and not _is_int(par):
             raise ManifestError(f"par must be an integer, got {par!r}")
         chances = {
-            name: data.get(name, 0) for name in ("mirror_chance", "hazard_chance")
+            name: data.get(name, default)
+            for name, default in (
+                ("mirror_chance", 0),
+                ("hazard_chance", 0),
+                ("water_chance", WATER_CHANCE),
+            )
         }
         for name, chance in chances.items():
             if not _is_int(chance):

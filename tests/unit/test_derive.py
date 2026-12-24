@@ -423,7 +423,7 @@ def test_transform_problems_names_each_transform_that_raises(monkeypatch):
     monkeypatch.setattr(derive_module, "parse_transform", refuse)
     problems = transform_problems(synthetic_hole(1))
     assert "mirror@1: cannot" in problems
-    assert "hazards@1:0: cannot" in problems
+    assert "hazards@2:0:0: cannot" in problems
     assert len(problems) == len(derive_module.TRANSFORMS)
 
 

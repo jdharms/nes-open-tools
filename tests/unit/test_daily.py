@@ -26,6 +26,7 @@ from golf.randomizer.daily import (
     prng_seed,
 )
 from golf.randomizer.holidays import CHRISTMAS_DAY
+from golf.randomizer.manifest import ClubRules
 from golf.randomizer.request import resolve
 from golf.randomizer.words import check_magic_words
 
@@ -129,6 +130,14 @@ def test_the_checked_in_schedule_resolves_every_weekday():
 def test_sunday_needs_only_the_us_rom():
     sunday = Schedule.load().plan(date(2026, 11, 22))
     assert sunday.request["sources"] == ["nes_open_us"]
+
+
+def test_every_hazard_is_water_on_thirsty_thursday():
+    thursday = Schedule.load().weekdays["thursday"]
+    for seed in ("a", "b", "c"):
+        settings = resolve(dict(thursday.request), seed)
+        assert (settings.hazard_chance, settings.water_chance) == (100, 100)
+        assert settings.clubs == ClubRules()
 
 
 def test_community_holes_join_every_day_but_sunday_and_the_us_only_monday():

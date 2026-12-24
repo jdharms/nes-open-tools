@@ -15,7 +15,8 @@ settings' rolled rules and adds the family rule, and the course is eighteen hole
 pool that keep them all. The course the search finds is then mixed for `MIX_STEPS`
 steps, which takes out the search's lean toward the limits of the rules. Each hole is
 then mirrored with `mirror_chance` and has its hazards shuffled with `hazard_chance`,
-each rolled on its own (ADR 0025).
+each rolled on its own (ADR 0025), a shuffled hazard coming out water with
+`water_chance` (ADR 0053).
 
 Within one release, the same catalog, curation, settings, seed and date give the same
 manifest. That is a property the tests hold generation to, not a promise across releases:
@@ -55,7 +56,7 @@ GENERATOR_VERSION = 7
 MIX_STEPS = 800
 #: the transforms the settings' chances add, a slot that gets both mirrored first
 MIRROR = "mirror@1"
-HAZARDS = "hazards@1"
+HAZARDS = "hazards@2"
 PRNG_SEED_BYTES = 8
 
 
@@ -120,7 +121,7 @@ def draw_transforms(settings: Settings, prng_seed: str) -> list[tuple[str, ...]]
         slots.append(
             (
                 *([MIRROR] if mirrored else []),
-                *([f"{HAZARDS}:{seed}"] if shuffled else []),
+                *([f"{HAZARDS}:{settings.water_chance}:{seed}"] if shuffled else []),
             )
         )
     return slots

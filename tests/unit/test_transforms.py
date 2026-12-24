@@ -4,6 +4,8 @@ import hashlib
 
 import pytest
 
+from golf.algorithms.features import Kind
+from golf.algorithms.hazards import hazard_groups
 from golf.randomizer.catalog import HoleId, content_hash
 from golf.randomizer.manifest import Slot
 from golf.randomizer.transforms import (
@@ -16,7 +18,8 @@ from golf.randomizer.transforms import (
 from tests.synthetic_holes import synthetic_hole
 from tests.vanilla_holes import vanilla_holes
 
-SEEDED = [name for name, transform in TRANSFORMS.items() if transform.seeded]
+#: each transform that takes a seed, with its other arguments written
+SEEDED = ["hazards@2:35", "hazards-weighted@1"]
 
 
 def test_unknown_transform_is_an_error():
@@ -31,7 +34,7 @@ def test_unknown_transform_is_an_error():
     "argument", ["", ":", ":-1", ":x", ":07", ":+7", f":{MAX_SEED + 1}"]
 )
 def test_a_seeded_transform_needs_a_canonical_seed(name, argument):
-    with pytest.raises(TransformError, match=f"{name} takes a seed"):
+    with pytest.raises(TransformError, match=r"takes a .*seed from 0 to"):
         parse_transform(name + argument)
 
 
@@ -41,9 +44,37 @@ def test_a_seeded_transform_takes_any_32_bit_seed(name):
     parse_transform(f"{name}:{MAX_SEED}")
 
 
-def test_mirror_takes_no_seed():
-    with pytest.raises(TransformError, match="mirror@1 takes no seed"):
+@pytest.mark.parametrize(
+    "text",
+    ["hazards@2:0", "hazards@2:101:0", "hazards@2:035:0", "hazards@2::0"]
+    + ["hazards@2:35:0:0", "hazards@2:-1:0", "hazards@2:3.5:0"],
+)
+def test_the_hazard_shuffle_needs_a_water_percent_and_a_seed(text):
+    with pytest.raises(TransformError, match="hazards@2 takes a water percent from 0"):
+        parse_transform(text)
+
+
+def test_mirror_takes_no_arguments():
+    with pytest.raises(TransformError, match="mirror@1 takes no arguments"):
         parse_transform("mirror@1:3")
+
+
+def test_a_higher_water_chance_only_turns_sand_to_water(vanilla_courses):
+    """One seed's rolls are the same at every percent, so nothing water dries out; 0 is
+    all sand and 100 all water, whatever the seed."""
+    for hole_id, hole in vanilla_holes():
+        if not hole_id.startswith("nes_us/"):
+            continue
+        before: set[int] = set()
+        for percent in (0, 35, 70, 100):
+            shuffled = apply_transforms(hole, [f"hazards@2:{percent}:7"])
+            kinds = [group.kinds for group in hazard_groups(shuffled)]
+            water = {i for i, kind in enumerate(kinds) if kind == {Kind.WATER}}
+            sand = {i for i, kind in enumerate(kinds) if kind == {Kind.SAND}}
+            assert before <= water, hole_id
+            assert percent != 0 or not water, hole_id
+            assert percent != 100 or not sand, hole_id
+            before = water
 
 
 def test_a_failed_transform_is_a_transform_error():
@@ -59,7 +90,10 @@ def test_no_transforms_is_the_hole_itself():
 
 def test_slot_round_trips_its_transforms():
     slot = Slot(
-        HoleId("nes_us/01"), 4, 0, ("hazards@1:99", "hazards-weighted@1:5", "mirror@1")
+        HoleId("nes_us/01"),
+        4,
+        0,
+        ("hazards@2:35:99", "hazards-weighted@1:5", "mirror@1"),
     )
     assert Slot.from_json(slot.to_json()) == slot
 
@@ -67,8 +101,8 @@ def test_slot_round_trips_its_transforms():
 #: transform -> SHA-256 over every vanilla hole's id and transformed content hash
 GOLDEN = {
     "mirror@1": "5b4c7ac756486bb195bde65d593141bb376515dd888527c32781d03f98810e0f",
-    "hazards@1:0": "627171607676eb437ab0b9c67c2be87f5eceecea28a39e9eedc6e8c71c9eaa04",
-    "hazards@1:1": "da49a90474f794088ea026d8e6c886665db0b33426e2a62b54e99df92b1270e1",
+    "hazards@2:35:0": "627171607676eb437ab0b9c67c2be87f5eceecea28a39e9eedc6e8c71c9eaa04",
+    "hazards@2:35:1": "da49a90474f794088ea026d8e6c886665db0b33426e2a62b54e99df92b1270e1",
     "hazards-weighted@1:0": "b1a84d805d0095b0abfa02fbfc7b94a2cce8c79992916a89d3533593b69f9c0a",
     "hazards-weighted@1:1": "dbd13c308429e32f456525e53e7e524ef6b7bd263584220a7293f03154eab37f",
 }

@@ -57,6 +57,13 @@ def test_a_weighted_field_resolves_to_one_of_its_values_by_weight():
     assert is_weighted(request) and not is_weighted({"music": "nes_us"})
 
 
+def test_a_request_may_set_or_weigh_the_water_chance():
+    assert resolve({"hazard_chance": 100}).water_chance == 35
+    request = {"water_chance": one_of(0, 100)}
+    seen = {resolve(request, str(seed)).water_chance for seed in range(40)}
+    assert seen == {0, 100}
+
+
 def test_a_weighted_object_field_is_partial_like_any_other():
     request = {"clubs": one_of({"max": 10}, {"banned": ["1W"]})}
     seen = {resolve(request, str(seed)).clubs for seed in range(40)}

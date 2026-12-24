@@ -93,6 +93,7 @@ def test_round_trips_through_json():
             sources=frozenset({JP_ROM}),
             mirror_chance=25,
             hazard_chance=100,
+            water_chance=80,
             exclude_tags=frozenset({"expert"}),
             allow_family_repeats=True,
             music="jp_hawaii",
@@ -408,7 +409,7 @@ def test_a_cap_no_course_has_is_refused():
         standard_rules(10)
 
 
-@pytest.mark.parametrize("field", ["mirror_chance", "hazard_chance"])
+@pytest.mark.parametrize("field", ["mirror_chance", "hazard_chance", "water_chance"])
 @pytest.mark.parametrize("chance", [-1, 101, 2.5, True, "50"])
 def test_a_transform_chance_is_a_whole_percent(field, chance):
     with pytest.raises(ManifestError, match=f"{field} must be a whole percent"):
@@ -675,6 +676,7 @@ def test_a_stored_manifest_of_any_schema_reads_as_its_seed_was_made(schema):
     assert settings.sources == made.settings.sources
     assert settings.include == frozenset()
     assert settings.draw_rule == StoredDrawRule("uniform")
+    assert settings.water_chance == 35
     assert (settings.wind_speed_profile, settings.wind_direction_profile) == (
         "vanilla",
         "vanilla",
@@ -724,6 +726,7 @@ def test_a_stored_manifest_reads_every_field_the_current_schema_has():
         constraints=standard_rules(0),
         wind_speed_profile="strong",
         wind_direction_profile="out_and_back",
+        water_chance=80,
     )
     holes = slots()
     moved = replace(
@@ -738,6 +741,7 @@ def test_a_stored_manifest_reads_every_field_the_current_schema_has():
     assert stored.settings.constraints == tuple(
         rule.to_json() for rule in standard_rules(0)
     )
+    assert stored.settings.water_chance == 80
     assert stored.settings.wind_speed_profile == "strong"
     assert stored.settings.wind_direction_profile == "out_and_back"
     assert stored.course.holes[0].wind == (0x80, 10)

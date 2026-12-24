@@ -110,7 +110,7 @@ def test_unplayed_hole_is_rated_from_its_baseline(model):
 def test_mirror_only_hole_takes_its_twins_terrain():
     assert terrain_key(["mirror@1"], "flipped", "twin") == ("twin", True)
     assert terrain_key([], "plain", "plain") == ("plain", False)
-    assert terrain_key(["mirror@1", "hazards@1:5"], "redrawn", "twin") == (
+    assert terrain_key(["mirror@1", "hazards@2:35:5"], "redrawn", "twin") == (
         "redrawn",
         False,
     )
