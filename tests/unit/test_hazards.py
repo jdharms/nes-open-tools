@@ -12,7 +12,7 @@ from tests.vanilla_holes import VANILLA_IDS
 
 STYLES = pytest.mark.parametrize(
     "redraw",
-    [partial(redraw_hazards, draw=uniform), partial(redraw_hazards, draw=weighted)],
+    [partial(redraw_hazards, draw=uniform()), partial(redraw_hazards, draw=weighted)],
     ids=["uniform", "weighted"],
 )
 
@@ -99,9 +99,9 @@ def test_every_vanilla_hole_redraws_consistently(redraw, vanilla_hole):
 def test_uniform_ignores_size(kind, size):
     # Exact cutoff, independent of both current kind and area. Seeded PRNG
     # integration is already covered by redraw and golden-output tests.
-    assert uniform(kind, size, 0.35 - 1e-9) is Kind.WATER
-    assert uniform(kind, size, 0.35) is Kind.SAND
-    assert uniform(kind, size, 0.35 + 1e-9) is Kind.SAND
+    assert uniform()(kind, size, 0.35 - 1e-9) is Kind.WATER
+    assert uniform()(kind, size, 0.35) is Kind.SAND
+    assert uniform()(kind, size, 0.35 + 1e-9) is Kind.SAND
 
 
 @pytest.mark.parametrize(

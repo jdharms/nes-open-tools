@@ -98,7 +98,7 @@
     },
     "thursday": {
       "theme": {
-        "name": "Ten-Club Thursday"
+        "name": "Thirsty Thursday"
       },
       "request": {
         "sources": [
@@ -124,6 +124,10 @@
             {
               "weight": 1,
               "value": "storm_rolling_in"
+            },
+            {
+              "weight": 1,
+              "value": "storm_passing"
             }
           ]
         },
@@ -140,18 +144,12 @@
             {
               "weight": 1,
               "value": "out_and_back"
-            },
-            {
-              "weight": 1,
-              "value": "tailwind_out"
             }
           ]
         },
         "mirror_chance": 50,
-        "hazard_chance": 50,
-        "clubs": {
-          "max": 10
-        }
+        "hazard_chance": 100,
+        "water_chance": 100
       }
     },
     "friday": {

@@ -3,6 +3,7 @@
 import dataclasses
 import json
 import re
+from dataclasses import replace
 from datetime import date
 from itertools import pairwise
 
@@ -149,7 +150,7 @@ def test_transform_chances_roll_each_hole_on_its_own(real_catalog, real_curation
     assert [slot.id for slot in every] == [slot.id for slot in plain]
     for slot in every:
         assert slot.transforms[0] == "mirror@1"
-        assert slot.transforms[1].startswith("hazards@1:")
+        assert slot.transforms[1].startswith("hazards@2:35:")
     seeds = {slot.transforms[1] for slot in every}
     assert len(seeds) == 18
 
@@ -164,6 +165,31 @@ def test_transform_chances_roll_each_hole_on_its_own(real_catalog, real_curation
         for few, many in zip(half, holes(mirror_chance=75), strict=True)
         if "mirror@1" in few.transforms
     )
+
+
+def test_the_water_chance_changes_only_what_a_shuffled_slot_says(
+    real_catalog, real_curation
+):
+    def made(**chances):
+        settings = Settings(prng_seed="water", mirror_chance=50, **chances)
+        return generate(real_catalog, real_curation, settings).course
+
+    usual = made(hazard_chance=50)
+    wet = made(hazard_chance=50, water_chance=100)
+    assert any(slot.transforms for slot in wet.holes)
+    expected = tuple(
+        replace(
+            slot,
+            transforms=tuple(
+                name.replace("hazards@2:35:", "hazards@2:100:")
+                for name in slot.transforms
+            ),
+        )
+        for slot in usual.holes
+    )
+    assert wet == replace(usual, holes=expected)
+    # with no hole shuffled it has nothing to act on
+    assert made(water_chance=100) == made()
 
 
 def test_copies_settings_into_the_course(real_catalog, real_curation):

@@ -146,7 +146,7 @@ def test_the_seed_page_shows_each_transformed_hole_and_how_many(unwritten_client
     shuffled = page.count('data-transform="hazards"')
     manifest = unwritten_client.get(f"/h/{seed_id}.json").json()
     assert shuffled == sum(
-        any(name.startswith("hazards@1:") for name in hole["transforms"])
+        any(name.startswith("hazards@2:35:") for name in hole["transforms"])
         for hole in manifest["course"]["holes"]
     )
     assert re.search(r'data-mirror-chance="100"\s+data-mirrored="18"', page)

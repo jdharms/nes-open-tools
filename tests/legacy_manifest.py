@@ -16,6 +16,8 @@ SCHEMA_4_SETTINGS = ("include",)
 SCHEMA_5_SETTINGS = ("mirror_chance", "hazard_chance")
 #: course fields schema 6 added
 SCHEMA_6_COURSE = ("dress_color", "signpost_color")
+#: settings fields schema 9 added, beside selectors in `include`
+SCHEMA_9_SETTINGS = ("water_chance",)
 #: course fields schema 7 added
 SCHEMA_7_COURSE = ("roof_color",)
 STANDARD = {"rule": "standard"}
@@ -49,6 +51,8 @@ def as_schema(data: dict, schema: int) -> dict:
     assert all(isinstance(item, str) for item in settings["include"]), (
         "schemas 1 to 8 had no selectors in include"
     )
+    for key in SCHEMA_9_SETTINGS:
+        del settings[key]
     if schema == 8:
         return data
     if COMMUNITY in settings["sources"]:

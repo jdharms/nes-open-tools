@@ -17,24 +17,21 @@ from golf.algorithms.mirror import MirrorError, mirror_hole
 from golf.formats.hole_data import HoleData
 from golf.randomizer import transform_cache
 from golf.randomizer.catalog import DEFAULT_COURSES, Catalog, HoleStore, content_hash
-from golf.randomizer.transforms import TRANSFORMS, apply_transforms
+from golf.randomizer.transforms import TRANSFORMS, apply_transforms, examples
 from tests.synthetic_holes import mirrorable_hole, synthetic_hole
 
 #: every hole a seed can draw, vanilla and derived
 LIVE = {str(entry.id): entry for entry in Catalog.load() if entry.live}
 
 #: every transform in the registry as a manifest names it, a seeded one under two seeds
-TEXTS = [
-    text
-    for name, transform in TRANSFORMS.items()
-    for text in ([f"{name}:{seed}" for seed in (0, 7)] if transform.seeded else [name])
-]
+#: and a percent at both ends
+TEXTS = [text for name in TRANSFORMS for text in examples(name, (0, 7))]
 
 
 def uncached(text: str, hole: HoleData) -> HoleData:
     """`text` applied to `hole` by its registry entry's uncached operation."""
-    name, _, seed = text.partition(":")
-    return TRANSFORMS[name].uncached(hole, int(seed) if seed else None)
+    name, *arguments = text.split(":")
+    return TRANSFORMS[name].uncached(hole, *map(int, arguments))
 
 
 def comparable(value):

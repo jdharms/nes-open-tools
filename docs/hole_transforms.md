@@ -6,14 +6,15 @@
 A hole transform is a deterministic rewrite of a catalog hole, named in a manifest slot's
 `transforms` list (`docs/manifest.md`) and applied in order before `CoursePatch` packs
 the course (`unfinished_steps` in `golf/randomizer/build.py`). Generation adds `mirror@1`
-and `hazards@1:<seed>` to each slot by the settings' `mirror_chance` and `hazard_chance`,
-each hole rolled on its own (`docs/manifest.md`, ADR 0025), and `golf-transform` applies
-any of them to hole JSON for inspection and for the editor.
+and `hazards@2:<water percent>:<seed>` to each slot by the settings' `mirror_chance` and
+`hazard_chance`, each hole rolled on its own, with the settings' `water_chance` as the
+percent (`docs/manifest.md`, ADR 0025, ADR 0053). `golf-transform` applies any of them to
+hole JSON for inspection and for the editor.
 
 | Name | Effect |
 |------|--------|
 | `mirror@1` | Flips the hole left to right: terrain, attributes, greens, green box, tee and pins |
-| `hazards@1:<seed>` | Each bunker or water group becomes water with p = 0.35, otherwise sand, whatever it was |
+| `hazards@2:<water percent>:<seed>` | Each bunker or water group becomes water with the percent chance, otherwise sand, whatever it was |
 | `hazards-weighted@1:<seed>` | Each group flips to the other kind with p = 0.3 (sand) or 0.5 (water), scaled by `1000 / pixels` above 1000 pixels |
 
 ## Layout
@@ -28,8 +29,9 @@ any of them to hole JSON for inspection and for the editor.
 
 ## Names and versions
 
-A name is `name@version`, with `:<seed>` after it for a seeded transform. A seed is a
-decimal integer from 0 to 2^32 - 1 without leading zeros, so each seed has one spelling.
+A name is `name@version`, with each of its arguments after a colon, the seed last:
+`hazards@2:35:1234`. A seed is a decimal integer from 0 to 2^32 - 1 and a percent one from
+0 to 100, without leading zeros, so each has one spelling.
 
 A golden test (`tests/unit/test_transforms.py`) hashes each transform's output for
 every vanilla hole, so a change that alters it is noticed. A change made on purpose
@@ -40,7 +42,7 @@ release transforming a hole differently changes no existing seed (ADR 0024). A v
 can leave the registry once nothing generates it: a stored seed's manifest is read
 without checking its transform names.
 
-Order matters: `mirror@1` then `hazards@1:N` is a different hole from the reverse,
+Order matters: `mirror@1` then `hazards@2:P:N` is a different hole from the reverse,
 because the hazard rolls follow reading order. The manifest records the order, so builds
 reproduce; choosing a canonical order is generation's job.
 
@@ -99,7 +101,10 @@ reproduce; choosing a canonical order is generation's job.
 - **A stable roll stream.** `random.Random(seed)` is rolled once for every group in
   order, before deciding whether to skip it, so a skipped group never shifts the rolls
   of the groups after it.
-- **Calibration.** 0.35 is vanilla's water share: 195 of the 548 hazard groups across
+- **The water percent only sets the bar.** Under one seed a higher percent keeps every
+  group a lower one made water and adds more. 0 is all sand and 100 all water, whatever
+  the seed; no live catalog hole has a sand or water group that is skipped.
+- **Calibration.** 35%, the default, is vanilla's water share: 195 of the 548 hazard groups across
   the eight dumped courses. The weighted style's 0.3, 0.5 and 1000 pixels were picked by
   hand.
 - **Not checked.** Nothing checks playability, such as water across the only route to
@@ -139,9 +144,13 @@ with no transforms takes about 55 ms either way. A full prewarm takes about 20 s
 ## Adding a transform, a style or a version
 
 Each hazard style is its own transform rather than an argument to one, so each style's
-versions move independently and players can be offered several. `redraw_hazards` holds
+versions move independently and players can be offered several. A number a style reads,
+as the water percent is, is an argument (ADR 0053). `redraw_hazards` holds
 what the styles share; a style is a `Draw` function in `golf/algorithms/hazards.py`.
 
+- **A new argument:** an `Argument` in `golf/randomizer/transforms.py`, given to
+  `_hazard_style`, which passes its value to the style. `examples` tries it at 0 and at its
+  maximum in the checks that run every transform.
 - **A new style:** write its `Draw` beside `uniform` and `weighted`, register it in
   `TRANSFORMS` as `name@1` with `_hazard_style`, which gives it the cached and uncached
   redraws, and add its golden digests.
@@ -172,7 +181,7 @@ what the styles share; a style is a `Draw` function in `golf/algorithms/hazards.
 ```bash
 uv run golf-transform --list
 uv run golf-transform courses/us/hole_05.json mirrored.json mirror@1
-uv run golf-transform courses/uk/ courses/uk-wet/ hazards@1:42
+uv run golf-transform courses/uk/ courses/uk-wet/ hazards@2:100:42
 uv run golf-write nes_open_us.nes courses/uk-wet/ -o uk-wet.nes
 ```
 

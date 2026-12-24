@@ -26,9 +26,10 @@ Draw = Callable[[Kind, int, float], Kind]
 #: same, but palette 0's color 2 is the HUD text (`docs/seasonal_terrain.md`)
 HAZARD_PALETTE = {Kind.SAND: 2, Kind.WATER: 3}
 
-#: `uniform`: the chance a group comes out water; vanilla's share, 195 of the 548 hazard
-#: groups across the US, UK, Japan and Mario Open courses
-WATER_CHANCE = 0.35
+#: `uniform`: the percent chance a group comes out water, unless a seed asks for another;
+#: vanilla's share, 195 of the 548 hazard groups across the US, UK, Japan and Mario Open
+#: courses
+WATER_CHANCE = 35
 
 #: `weighted`: the most likely a group is to change kind, by what it is now
 FLIP_CHANCE = {Kind.SAND: 0.3, Kind.WATER: 0.5}
@@ -91,12 +92,18 @@ def redraw_hazards(
     return out
 
 
-def uniform(kind: Kind, size: int, roll: float) -> Kind:
-    """Water with `WATER_CHANCE`, sand otherwise, whatever the group was.
+def uniform(water: int = WATER_CHANCE) -> Draw:
+    """The style that makes a group water with a `water` percent chance, sand otherwise,
+    whatever the group was: all sand at 0 and all water at 100.
 
-    A lake is as likely to dry out as a greenside bunker is to fill.
+    A lake is as likely to dry out as a greenside bunker is to fill. Under one seed, a
+    higher chance keeps every group a lower one made water.
     """
-    return Kind.WATER if roll < WATER_CHANCE else Kind.SAND
+
+    def draw(kind: Kind, size: int, roll: float) -> Kind:
+        return Kind.WATER if roll < water / 100 else Kind.SAND
+
+    return draw
 
 
 def weighted(kind: Kind, size: int, roll: float) -> Kind:

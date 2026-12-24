@@ -11,14 +11,14 @@ from golf.randomizer.transforms import (
     TransformError,
     apply_transforms,
     parse_transform,
+    usage,
 )
 
 
 class ListTransforms(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         for name, transform in TRANSFORMS.items():
-            usage = f"{name}:<seed>" if transform.seeded else name
-            print(f"{usage:28} {transform.summary}")
+            print(f"{usage(name):36} {transform.summary}")
         parser.exit()
 
 
@@ -39,7 +39,7 @@ def main() -> None:
         epilog="""\
 Examples:
   golf-transform courses/us/hole_05.json mirrored.json mirror@1
-  golf-transform courses/uk/ courses/uk-wet/ hazards@1:42 mirror@1
+  golf-transform courses/uk/ courses/uk-wet/ hazards@2:100:42 mirror@1
   golf-transform --list
 
 Transforms run in the order given. A directory transforms every hole_*.json in it

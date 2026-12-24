@@ -36,6 +36,7 @@ With the hole list trimmed to one of its 18 slots:
     "wind_direction_profile": "vanilla",
     "mirror_chance": 25,
     "hazard_chance": 0,
+    "water_chance": 35,
     "music": "random",
     "mercy_point": 9,
     "clubs": {"max": 14, "banned": [], "required_bag": null}
@@ -122,7 +123,7 @@ strictly, and a stored seed's is read tolerantly (**Reading stored manifests**, 
 | 8 | 11 | 2 | `peach_eyes` hides the flag before it changes the flag's palette, which removes the pink flash. |
 | 8 | 12 | 2 | `peach_dress` also colors her dress on the interrupt-play prompt (Start during a shot), which was pink in every seed. |
 | 8 | 13 | 3 | The unfinished stack adds `bgm_off`, which makes BGM off silence all the music instead of the course theme alone, and which holds the byte the finisher changes to keep the jingles (ADR 0051, `docs/music_format.md`, **BGM off**). Schema 8 is the last whose `include` names only kinds. |
-| 9 | 13 | 3 | `settings`' `include` may hold selectors beside kinds, and curation's `default_pool` keeps a hole out of the pool unless a seed includes it; a `vanilla_course` may name a community course (ADR 0052). The unfinished buildchain is unchanged. This is the current schema and unfinished buildchain. |
+| 9 | 13 | 3 | `settings`' `include` may hold selectors beside kinds, and curation's `default_pool` keeps a hole out of the pool unless a seed includes it; a `vanilla_course` may name a community course (ADR 0052). `settings` gains `water_chance` (ADR 0053). The unfinished buildchain is unchanged. This is the current schema and unfinished buildchain. |
 
 Every stored seed of these schemas is read as described below, and finishes through the
 ABI its row names. None is rebuilt.
@@ -147,7 +148,8 @@ for what the seed's pages and its finisher need (ADR 0024):
   are kept as issued. The draw rule a seed's page shows is the lowest `expert_cap` among
   them, or `uniform` without one. Its mode is the rule among them that is not the expert
   cap; an older seed's is `standard`, of its `par`. No `mirror_chance` or
-  `hazard_chance` is 0, and no `request` is none.
+  `hazard_chance` is 0, no `water_chance` is 35, as in schemas 1 to 8, and no `request`
+  is none.
 - A field every schema has must be present, and a value that is present must be legal.
   The finish inputs, `finish_abi_version`, `sram_magic` and the club rules, are checked
   as strictly as `Manifest` checks them.
@@ -171,7 +173,8 @@ artifact of an existing seed is rewritten by a schema update.
 | `wind_speed_profile` | `vanilla` | How the holes' wind speeds are chosen ([wind_profiles.md](wind_profiles.md)) |
 | `wind_direction_profile` | `vanilla` | How the holes' wind directions are chosen |
 | `mirror_chance` | 0 | Each hole's chance, a whole percent, of being mirrored (`mirror@1`) |
-| `hazard_chance` | 0 | Each hole's chance, a whole percent, of having its hazards shuffled (`hazards@1`) |
+| `hazard_chance` | 0 | Each hole's chance, a whole percent, of having its hazards shuffled (`hazards@2`) |
+| `water_chance` | 35 | On a shuffled hole, each hazard's chance, a whole percent, of coming out water rather than sand, whatever it was (ADR 0053). The site's form does not offer it |
 | `music` | `random` | A music slug, or `random` |
 | `mercy_point` | 9 | The stroke a hole ends on with a tap-in; `null` leaves the patch out |
 | `clubs` | no limits | Club rules, below |
@@ -304,11 +307,12 @@ A slot is a catalog hole `id`, its `par` (a copy of the catalog's, for readabili
 `transforms`, a `wind_seed`, and the hole's wind anchors: `wind_direction`, a multiple of
 16 from 0 to 240 (`$00` up the screen, a tailwind; `$80` a headwind), and `wind_speed`,
 0 to 10 (`docs/wind.md`). `transforms` names hole transforms, such as `mirror@1`
-or `hazards@1:<seed>`, applied to the hole in order when the course is built
-(`docs/hole_transforms.md`). A name this release does not know, or a malformed seed,
+or `hazards@2:<water percent>:<seed>`, applied to the hole in order when the course is built
+(`docs/hole_transforms.md`). A name this release does not know, or a malformed argument,
 fails when the manifest loads strictly; a stored seed's names are not checked.
-Generation adds `mirror@1` and `hazards@1:<seed>` by the settings' chances, a slot that
-gets both mirrored first. The wind seed is the 16-bit state the ROM's own RNG starts the hole from
+Generation adds `mirror@1` and `hazards@2:<water percent>:<seed>` by the settings'
+chances, a slot that gets both mirrored first. The wind seed is the 16-bit state the ROM's
+own RNG starts the hole from
 (`docs/seeded_wind.md`), not a seed for generation. No hole id appears twice.
 
 The SRAM magic is what the ROM's save initialization compares a save against at boot
@@ -460,7 +464,8 @@ given beside the settings it resolved to.
 5. **Transforms.** Each slot rolls `mirror_chance` on the `mirror` stream and
    `hazard_chance` on the `hazards` stream, which also draws each slot's hazard seed,
    whether or not it is used, so one chance's rolls never move another's
-   (`draw_transforms`).
+   (`draw_transforms`). `water_chance` rolls nothing: it is written into each shuffled
+   slot's transform, whose seed does the rolling.
 6. **Music.** A named slug is used as given. `random` draws from the NES Open themes, or
    from all eight when at least one hole comes from Mario Open.
 7. **Wind.** `derive_hole_seeds(prng_seed)` gives the 18 wind seeds, which fix each
@@ -525,7 +530,7 @@ golf-randomize show demo.json
 
 - `generate` has one flag per settings field, each defaulting to the field's default:
   `--seed`, `--sources`, `--include`, `--exclude-tags`, `--allow-family-repeats`, `--music`,
-  `--mercy-point` (a stroke or `none`), `--mirror-chance` and `--hazard-chance`, and
+  `--mercy-point` (a stroke or `none`), `--mirror-chance`, `--hazard-chance` and `--water-chance`, and
   `--clubs-max`, `--banned` and `--required-bag` for the club rules. `constraints` comes
   from `--mode` (default `standard`), `--course` for a vanilla course, and
   `--experts-per-nine` (default 1) or `--no-expert-cap`. The wind profiles are

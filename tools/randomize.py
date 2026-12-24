@@ -171,6 +171,7 @@ def settings_from_args(
         wind_direction_profile=args.wind_direction,
         mirror_chance=args.mirror_chance,
         hazard_chance=args.hazard_chance,
+        water_chance=args.water_chance,
         music=args.music,
         mercy_point=args.mercy_point,
         clubs=rules,
@@ -439,6 +440,14 @@ def add_settings_arguments(gen: argparse.ArgumentParser) -> None:
             metavar="PERCENT",
             help=f"each hole's chance of being {what}, 0-100 (default: 0)",
         )
+    gen.add_argument(
+        "--water-chance",
+        type=int,
+        default=Settings().water_chance,
+        metavar="PERCENT",
+        help="each shuffled hazard's chance of coming out water rather than sand, "
+        "0-100 (default: %(default)s)",
+    )
     gen.add_argument(
         "--wind-speed",
         choices=SPEED_PROFILES,

@@ -293,7 +293,7 @@ def test_a_nes_open_seed_repoints_the_theme_and_can_leave_out_mercy(
 def test_a_seed_with_transforms_builds_its_transformed_holes(
     nes_manifest, catalog, store, vanilla
 ):
-    styles = ("hazards@1", "hazards-weighted@1")
+    styles = ("hazards@2:60", "hazards-weighted@1")
     slots = tuple(
         replace(slot, transforms=("mirror@1", f"{styles[i % 2]}:{i}"))
         for i, slot in enumerate(nes_manifest.course.holes)
@@ -303,7 +303,10 @@ def test_a_seed_with_transforms_builds_its_transformed_holes(
     course = next(step for step in steps if isinstance(step, CoursePatch))
     # expected from the operations themselves, not `apply_transforms`, which would read
     # back what the build just put in the transform cache
-    draws = {"hazards@1": hazards.uniform, "hazards-weighted@1": hazards.weighted}
+    draws = {
+        "hazards@2:60": hazards.uniform(60),
+        "hazards-weighted@1": hazards.weighted,
+    }
     for i, (slot, hole) in enumerate(zip(slots, course.holes, strict=True)):
         flipped = mirror_hole(store.load(catalog[slot.id]))
         expected = hazards.redraw_hazards(flipped, i, draws[styles[i % 2]])

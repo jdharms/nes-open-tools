@@ -1,7 +1,8 @@
 # Competitive play: the weekly schedule
 
 > **Note**: This document was written by Claude, from design sessions with jdharms on
-> 2026-11-12, 2026-11-16, 2026-12-08 and 2026-12-17. It holds each weekday's feel and the reasons for its
+> 2026-11-12, 2026-11-16, 2026-12-08, 2026-12-17
+> and 2026-12-23. It holds each weekday's feel and the reasons for its
 > settings. How the schedule works, and what it may not do, is in
 > [design.md](design.md) (The week) and ADR 0033.
 
@@ -21,21 +22,21 @@ Sunday step outside the arc.
 | Monday | Easy | Natural par, no expert holes, gentle wind; US ROM only one week in four, community holes the other three |
 | Tuesday | Easy to medium | Standard, one expert hole a nine, vanilla wind or vanilla with no strong holes |
 | Wednesday | Medium | Standard, one expert hole a nine, strong wind |
-| Thursday | Hard | Standard, one expert hole a nine, a wind that builds to a strong finish (back-nine pressure or a storm rolling in), with a direction profile (veering, backing, out and back or tailwind out), a bag of at most 10 clubs |
+| Thursday | Hard | Standard, one expert hole a nine, every hazard water, a wind that turns strong partway (back-nine pressure, a storm rolling in or one passing), with a direction profile (veering, backing or out and back) |
 | Friday | Casual Friday | Par 3s, derived holes included, any wind: every speed and direction profile |
 | Saturday | Hardest | Natural par, two expert holes a nine, strong wind, from vanilla directions or turning round the compass |
 | Sunday | Sunday Classic | A vanilla US ROM course with a storm, from vanilla directions or turning round the compass; mirrored whole or not at all. US ROM only |
 
-Every day but Sunday has a 50% mirror chance and a 50% hazard chance, and draws
-community holes beside both ROMs' (ADR 0049), except Monday's US-only week. Thursday's
-`tailwind_out` puts the back nine into a headwind, which makes `back_nine_pressure`
-fiercer, and so does a storm rolling in.
+Every day but Sunday has a 50% mirror chance and a 50% hazard chance, save Thursday's
+100% with every hazard water (`water_chance`, ADR 0053), and draws community holes beside
+both ROMs' (ADR 0049), except Monday's US-only week.
 
 Rated under the 2026-12-17 ratings run, 400 simulated seeds a weekday, the days come to
 these course ratings over par (for an index-0 player; the field plays about 4 to 5
-strokes better), with the community holes each draws. The 10-club bag is not in
-Thursday's figure, since the hole model fits only full-bag rounds. A hole with a hazard
-redraw is rated without its terrain and pin terms, as a build the site has not seen.
+strokes better), with the community holes each draws. Thursday's figures are
+from its earlier request, a 10-club bag with ordinary hazards and `tailwind_out` among its
+winds, and have not been measured for the current one. A hole with a hazard redraw is
+rated without its terrain and pin terms, as a build the site has not seen.
 
 | Day | Mean | sd | 10th to 90th percentile | Strokes from wind | Community holes a course | Courses with none |
 |-----|------|----|-------------------------|-------------------|--------------------------|-------------------|
@@ -86,15 +87,24 @@ redraw is rated without its terrain and pin terms, as a build the site has not s
   `no_strong` would have closed the step as much; jdharms chose to lower Tuesday.
 - **Wednesday is strong wind all round.** Every storm profile rates calmer than
   Tuesday's vanilla or moderate wind, since a storm covers only part of the round.
-- **Thursday's wind builds to a strong finish**, which sets it apart from Wednesday's
-  steady wind. Its wind rates about as hard as Tuesday's; the 10-club bag, which leaves
-  gaps a player has to play around, is what makes it harder, and the ratings do not
-  measure it. A storm that dies or passes is left out: against `tailwind_out` it dies
-  before the back nine turns into the wind. The two wind fields are drawn independently,
-  so `back_nine_pressure` meets `tailwind_out` only some weeks. `veering` and `backing`
-  take the place `prevailing` had: they rate the same, but a prevailing wind puts the
-  whole round into one cone, mostly into the wind or mostly behind it, and its rounds
-  spread about twice as widely in strokes from wind as a turning wind's.
+- **Thirsty Thursday** (jdharms, 2026-12-23). Every bunker is water. It takes the place of
+  Ten-Club Thursday, a bag of at most 10 clubs, which the community had tired of, and is
+  on trial.
+- **Thursday's wind turns strong partway**, which sets it apart from Wednesday's steady
+  wind: back-nine pressure and a storm rolling in stay strong to the finish, and a storm
+  passing, added for variety, dies before it. `tailwind_out` is left out, since it turns
+  the back nine into a headwind just as the wind picks up, too much with water everywhere;
+  `out_and_back` still comes out that way now and then. `veering` and `backing` are there
+  rather than `prevailing`: they rate the same, but a prevailing wind puts the whole round
+  into one cone, mostly into the wind or mostly behind it, and its rounds spread about
+  twice as widely in strokes from wind as a turning wind's.
+- **Thursday's rating does not know about the water.** Ratings key a hole's terrain by the
+  hole as built, so its all-water version is one terrain that comes up again on later
+  Thursdays (two, counting its mirror), and gathers rounds as an ordinary shuffle does
+  not. The terrain term is shrunk hard, so until many rounds are in a wet hole rates close
+  to its layout, probably too easy, and what the fit does learn goes mostly to the
+  layout, which the hole's other versions share. The ratings health page's Thursday
+  figures say whether that matters.
 - **Saturday and Sunday may turn round the compass.** `veering` and `backing` rate as
   vanilla directions do, so they add a twist without changing either day's difficulty.
 - **Saturday caps expert holes at two a nine.** With no cap a Saturday rated about 1.3

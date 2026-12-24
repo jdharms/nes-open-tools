@@ -100,6 +100,8 @@ def test_every_generate_flag_lands_in_the_settings(tmp_path):
         "25",
         "--hazard-chance",
         "50",
+        "--water-chance",
+        "80",
         "--music",
         "nes_uk",
         "--mercy-point",
@@ -124,6 +126,7 @@ def test_every_generate_flag_lands_in_the_settings(tmp_path):
         wind_direction_profile="prevailing",
         mirror_chance=25,
         hazard_chance=50,
+        water_chance=80,
         music="nes_uk",
         mercy_point=None,
         clubs=ClubRules(
