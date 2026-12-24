@@ -493,7 +493,7 @@ def test_settings_refuse_sources_they_cannot_draw_from(sources):
         Settings(sources=frozenset(sources))
 
 
-@pytest.mark.parametrize("include", [{"vanilla"}, {"derived", "other"}, {""}])
+@pytest.mark.parametrize("include", [{"vanilla"}, {"derived", "other"}, {""}, {"{bad"}])
 def test_settings_refuse_a_kind_that_cannot_be_included(include):
     with pytest.raises(ManifestError, match="include"):
         Settings(include=frozenset(include))

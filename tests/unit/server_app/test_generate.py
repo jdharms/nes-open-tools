@@ -428,6 +428,10 @@ def test_a_mystery_request_is_resolved_and_recorded_as_given(
         (b'{"set": []}', "mystery.error.bad_request problem=request: unknown key"),
         (b'{"music": "bogus"}', "mystery.error.bad_request problem=request: music"),
         (b'{"mercy_point": 5}', "mystery.error.bad_request problem=request: a request"),
+        (
+            b'{"include": ["{bad"]}',
+            "mystery.error.bad_request problem=request: include: bad selector",
+        ),
     ],
 )
 def test_a_request_the_site_cannot_roll_is_refused(

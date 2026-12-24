@@ -144,7 +144,10 @@ def canonical_include(items: Iterable[object], what: str = "include") -> frozens
     found: set[str] = set()
     for item in items:
         if isinstance(item, str) and item.startswith("{"):
-            item = json.loads(item)
+            try:
+                item = json.loads(item)
+            except json.JSONDecodeError:
+                raise ManifestError(f"{what}: bad selector {item!r}") from None
         if isinstance(item, dict):
             found.add(_include_selector(item, what))
         elif item == COMMUNITY:
