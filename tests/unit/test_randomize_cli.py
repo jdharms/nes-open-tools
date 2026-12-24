@@ -3,14 +3,17 @@
 import json
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
 
+from golf.core.palettes import family_colors
 from golf.core.patches.sram_defaults import Club
 from golf.randomizer.catalog import US_ROM, Catalog
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.generate import generate
+from golf.randomizer.holidays import HALLOWEEN
 from golf.randomizer.manifest import (
     ClubRules,
     Manifest,
@@ -46,6 +49,22 @@ def test_generate_writes_the_manifest_the_library_generates(tmp_path):
     )
     assert load(path) == expected
     assert f"wrote {path}" in completed.stdout
+
+
+def test_generate_takes_the_date_to_generate_on(tmp_path):
+    path = tmp_path / "seed.json"
+    completed = run(
+        "generate", "--seed", "cli-unit", "--date", "2026-10-31", "-o", path
+    )
+    assert completed.returncode == 0, completed.stderr
+    expected = generate(
+        Catalog.load(),
+        CurationSnapshot.load(),
+        Settings(prng_seed="cli-unit"),
+        day=date(2026, 10, 31),
+    )
+    assert load(path) == expected
+    assert expected.course.dress_color in family_colors(HALLOWEEN.dress)
 
 
 def test_generate_draws_a_seed_when_none_is_given(tmp_path):

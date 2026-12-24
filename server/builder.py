@@ -117,9 +117,15 @@ class SeedBuilder:
         """
         signpost_step(self.vanilla())
 
-    def generate(self, settings: Settings, request: dict | None = None) -> Manifest:
-        """A seed's manifest; `request` is what the settings were resolved from."""
-        return generate(self.catalog, self.curation, settings, request)
+    def generate(
+        self,
+        settings: Settings,
+        request: dict | None = None,
+        day: date | None = None,
+    ) -> Manifest:
+        """A seed's manifest; `request` is what the settings were resolved from, and
+        `day` the date it is generated on, for a holiday's dress."""
+        return generate(self.catalog, self.curation, settings, request, day)
 
     def generate_daily(
         self, plan: DayPlan, secret: str, day: date, attempt: int

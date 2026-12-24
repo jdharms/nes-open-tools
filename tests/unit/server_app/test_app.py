@@ -32,7 +32,7 @@ from tests.unit.server_app.helpers import (
 class BrokenGenerate(FakeBuilder):
     """A builder with a bug that generating a seed runs into."""
 
-    def generate(self, settings, request=None):
+    def generate(self, settings, request=None, day=None):
         raise RuntimeError("bug")
 
 

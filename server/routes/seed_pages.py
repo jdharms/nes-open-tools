@@ -3,6 +3,7 @@ its IPS download and its yardage book."""
 
 import json
 import logging
+from datetime import UTC
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -147,8 +148,9 @@ def seed_router(templates: Jinja2Templates, mystery_seeds: bool = False) -> APIR
         seed_builder: SeedBuilder = request.app.state.builder
         sample: Sample = request.state.sample
         user = current_user(request)
+        today = request.app.state.clock().astimezone(UTC).date()
         with sample.phase("generate"):
-            manifest = seed_builder.generate(settings, asked)
+            manifest = seed_builder.generate(settings, asked, today)
         built = seed_builder.build(manifest, sample)
         with sample.phase("insert"):
             return insert_seed(

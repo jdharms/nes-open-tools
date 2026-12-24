@@ -4,13 +4,16 @@ import json
 import logging
 import re
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
+from golf.core.palettes import family_colors
 from golf.randomizer.catalog import COMMUNITY, Catalog, HoleStore
 from golf.randomizer.curation import NEW_TAG, CurationSnapshot
 from golf.randomizer.generate import GenerationError
+from golf.randomizer.holidays import HALLOWEEN
 from golf.randomizer.manifest import DEFAULT_MERCY_POINT, Manifest
 from golf.randomizer.music import TRACKS
 from golf.randomizer.roms import VANILLA_ROMS
@@ -32,7 +35,7 @@ from tests.unit.server_app.helpers import (
 
 
 class PoolTooSmall(FakeBuilder):
-    def generate(self, settings, request=None):
+    def generate(self, settings, request=None, day=None):
         raise GenerationError("no fill")
 
 
@@ -128,6 +131,14 @@ def test_generating_stores_the_seed_and_redirects_to_its_page(client, fake_build
     stored = Manifest.from_json(__import__("json").loads(seed["manifest"]))
     assert stored == fake_builder.built
     assert stored.settings.mercy_point == DEFAULT_MERCY_POINT
+
+
+def test_a_seed_is_generated_on_the_utc_date_for_a_holidays_dress(fake_builder):
+    # 20:00 on October 30th in New York is 01:00 on Halloween, UTC
+    evening = datetime(2026, 10, 30, 20, 0, tzinfo=timezone(timedelta(hours=-5)))
+    with app_client(builder=fake_builder, clock=lambda: evening) as test_client:
+        generate_seed(test_client)
+    assert fake_builder.built.course.dress_color in family_colors(HALLOWEEN.dress)
 
 
 def test_a_refused_form_comes_back_with_its_values_and_a_notice(unwritten_client):

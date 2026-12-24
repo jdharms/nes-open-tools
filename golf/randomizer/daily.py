@@ -225,10 +225,10 @@ def generate_daily(
     day: date,
     attempt: int = FIRST,
 ) -> Manifest:
-    """The day's manifest: its request resolved and generated from the day's PRNG seed,
-    with the date as its magic words."""
+    """The day's manifest: its request resolved and generated from the day's PRNG seed
+    on its date, so a holiday's daily has its dress, with the date as its magic words."""
     seed = prng_seed(secret, day, attempt)
     request = dict(plan.request)
-    manifest = generate(catalog, curation, resolve(request, seed), request)
+    manifest = generate(catalog, curation, resolve(request, seed), request, day)
     course = replace(manifest.course, magic_words=magic_words(day, attempt))
     return replace(manifest, course=course)
