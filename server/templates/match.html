@@ -21,7 +21,7 @@
      grows. #}
   {% macro player_rows(player, side) %}
     <tr data-user="{{ player.user_id }}">
-      <th scope="row">
+      <th scope="row" title="{{ player.name }}">
         <a href="/r/{{ player.round_public_id }}">{{ player.name }}</a>
       </th>
       {% for strokes in player.strokes %}

@@ -235,8 +235,9 @@
               </thead>
               <tbody>
                 {% for round in rounds %}
+                  {% set player_label = t("seed.rounds.player_two", name=round.player_name) if round.slot == 1 else round.player_name %}
                   <tr>
-                    <td><a href="/r/{{ round.public_id }}">{% if round.slot == 1 %}{{ t("seed.rounds.player_two", name=round.player_name) }}{% else %}{{ round.player_name }}{% endif %}</a></td>
+                    <td title="{{ player_label }}"><a href="/r/{{ round.public_id }}">{{ player_label }}</a></td>
                     {% for hole in front %}
                       <td class="num strokes{{ scorecard.to_par(round.strokes[loop.index0], hole.par) }}">{{ scorecard.score_mark(round.strokes[loop.index0], hole.par) }}</td>
                     {% endfor %}
