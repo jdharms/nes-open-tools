@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from golf.core.palettes import family_colors
 from golf.randomizer.catalog import Catalog
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.daily import (
@@ -24,6 +25,7 @@ from golf.randomizer.daily import (
     ordinal,
     prng_seed,
 )
+from golf.randomizer.holidays import CHRISTMAS_DAY
 from golf.randomizer.request import resolve
 from golf.randomizer.words import check_magic_words
 
@@ -277,3 +279,10 @@ def test_the_manifest_carries_the_date_through_json(catalog, curation):
         "NOV",
         "16TH",
     ]
+
+
+def test_a_holidays_daily_has_the_holidays_dress(catalog, curation):
+    christmas = date(2026, 12, 25)
+    plan = DayPlan(Theme("Friday"), {})
+    manifest = generate_daily(catalog, curation, plan, "secret", christmas)
+    assert manifest.course.dress_color in family_colors(CHRISTMAS_DAY.dress)

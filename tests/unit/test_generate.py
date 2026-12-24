@@ -3,10 +3,12 @@
 import dataclasses
 import json
 import re
+from datetime import date
 from itertools import pairwise
 
 import pytest
 
+from golf.core.palettes import family_colors
 from golf.core.patches.clubhouse_roof import ROOF_COLORS
 from golf.core.patches.peach_dress import DRESS_COLORS
 from golf.core.patches.seeded_wind import derive_hole_seeds
@@ -25,6 +27,7 @@ from golf.randomizer.catalog import (
 )
 from golf.randomizer.curation import EXPERT_TAG, CurationSnapshot
 from golf.randomizer.generate import GENERATOR_VERSION, GenerationError, generate
+from golf.randomizer.holidays import CHRISTMAS_DAY, HALLOWEEN
 from golf.randomizer.manifest import (
     SCHEMA,
     ClubRules,
@@ -216,6 +219,35 @@ def test_the_colors_are_drawn_per_seed_from_the_curated_ones(
     assert signposts <= set(SIGNPOST_COLORS) and len(signposts) > 1
     roofs = {course.roof_color for course in courses}
     assert roofs <= set(ROOF_COLORS) and len(roofs) > 1
+
+
+def test_a_holiday_seeds_dress_is_drawn_from_the_holidays_colors(
+    real_catalog, real_curation
+):
+    def dresses(day):
+        return {
+            generate(
+                real_catalog, real_curation, Settings(prng_seed=str(seed)), day=day
+            ).course.dress_color
+            for seed in range(40)
+        }
+
+    assert dresses(date(2026, 10, 31)) == set(family_colors(HALLOWEEN.dress))
+    assert dresses(date(2026, 12, 25)) == set(family_colors(CHRISTMAS_DAY.dress))
+
+
+def test_the_date_moves_nothing_but_a_holiday_dress(real_catalog, real_curation):
+    settings = Settings(prng_seed="dated")
+    undated = generate(real_catalog, real_curation, settings)
+    ordinary = generate(real_catalog, real_curation, settings, day=date(2026, 10, 30))
+    halloween = generate(real_catalog, real_curation, settings, day=date(2026, 10, 31))
+    assert ordinary == undated
+    assert halloween.course.dress_color in family_colors(HALLOWEEN.dress)
+    assert (
+        dataclasses.replace(halloween.course, dress_color=undated.course.dress_color)
+        == undated.course
+    )
+    assert halloween.settings == undated.settings
 
 
 def test_nes_open_seeds_use_nes_open_music(real_catalog, real_curation):

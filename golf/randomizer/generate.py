@@ -6,7 +6,9 @@ none. Each purpose (a rolled rule's par mix, the hole draw, the transforms, the 
 directions, the wind speeds, the music, the magic words, the SRAM magic, the dress,
 signpost and roof colors) gets its own
 generator derived from the seed, and the wind seeds come from `derive_hole_seeds`, so a
-change to how one thing is drawn leaves the others where they were.
+change to how one thing is drawn leaves the others where they were. The one input beside
+the settings is the date a seed is generated on, if given: on a holiday the dress is drawn
+from the holiday's colors (`golf/randomizer/holidays.py`).
 
 The holes are composed (`golf/randomizer/compose.py`): `course_rules` rolls the
 settings' rolled rules and adds the family rule, and the course is eighteen holes of the
@@ -15,7 +17,7 @@ steps, which takes out the search's lean toward the limits of the rules. Each ho
 then mirrored with `mirror_chance` and has its hazards shuffled with `hazard_chance`,
 each rolled on its own (ADR 0025).
 
-Within one release, the same catalog, curation, settings and seed give the same
+Within one release, the same catalog, curation, settings, seed and date give the same
 manifest. That is a property the tests hold generation to, not a promise across releases:
 nothing regenerates a stored seed, which is what the site stored rather than its inputs
 (ADR 0024). `GENERATOR_VERSION` is provenance, bumped when a change to generation is worth
@@ -25,6 +27,7 @@ telling seeds apart by. See docs/manifest.md.
 import random
 import secrets
 from dataclasses import replace
+from datetime import date
 
 from golf.core.palettes import draw_family_color
 from golf.core.patches.clubhouse_roof import ROOF_COLORS
@@ -37,6 +40,7 @@ from .build import BUILD_VERSION, FINISH_ABI_VERSION
 from .catalog import JP_ROM, Catalog
 from .compose import GenerationError, Problem
 from .curation import CurationSnapshot
+from .holidays import holiday_dress
 from .manifest import HOLE_COUNT, SCHEMA, Course, Manifest, Settings, Slot
 from .music import RANDOM, choose_music
 from .pool import build_pool, source_rom
@@ -45,7 +49,7 @@ from .transforms import MAX_SEED
 from .wind import draw_directions, draw_speeds
 from .words import draw_magic_words
 
-GENERATOR_VERSION = 6
+GENERATOR_VERSION = 7
 #: the steps of `Problem.mix` every course is put through: enough to bring a standard
 #: course, with or without the expert cap, to the figures of a uniform draw
 MIX_STEPS = 800
@@ -84,6 +88,14 @@ def draw_sram_magic(rng: random.Random) -> int:
     return (high << 8) | low
 
 
+def draw_dress_color(prng_seed: str, day: date | None) -> int:
+    """Peach's dress: from the holiday's colors on a holiday, else from every curated
+    color. Either way it is drawn from the `dress` stream."""
+    holiday = None if day is None else holiday_dress(day)
+    families = DRESS_COLOR_FAMILIES if holiday is None else holiday
+    return draw_family_color(families, stream(prng_seed, "dress"))
+
+
 def course_rules(settings: Settings, rng: random.Random | None = None) -> list[Rule]:
     """The rules a seed's course keeps: the settings' own, each rolled rule rolled from
     `rng`, then the family rule. Settings with a rolled rule need an `rng`."""
@@ -119,9 +131,11 @@ def generate(
     curation: CurationSnapshot,
     settings: Settings,
     request: dict | None = None,
+    day: date | None = None,
 ) -> Manifest:
     """A seed's manifest. `request` is what `settings` were resolved from, recorded as
-    submitted (`golf/randomizer/request.py`)."""
+    submitted (`golf/randomizer/request.py`). `day` is the date the seed is generated on,
+    which gives a holiday's dress colors on a holiday; None is no day, and no holiday."""
     prng_seed = (
         settings.prng_seed if settings.prng_seed is not None else new_prng_seed()
     )
@@ -167,7 +181,7 @@ def generate(
         clubs=settings.clubs,
         magic_words=draw_magic_words(stream(prng_seed, "magic_words")),
         sram_magic=draw_sram_magic(stream(prng_seed, "sram_magic")),
-        dress_color=draw_family_color(DRESS_COLOR_FAMILIES, stream(prng_seed, "dress")),
+        dress_color=draw_dress_color(prng_seed, day),
         signpost_color=draw_family_color(
             SIGNPOST_COLOR_FAMILIES, stream(prng_seed, "signpost")
         ),

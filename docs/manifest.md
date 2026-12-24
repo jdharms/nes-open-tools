@@ -18,7 +18,7 @@ With the hole list trimmed to one of its 18 slots:
 ```json
 {
   "schema": 8,
-  "generator_version": 6,
+  "generator_version": 7,
   "build_version": 13,
   "finish_abi_version": 3,
   "catalog_version": 1,
@@ -276,7 +276,7 @@ hole's `over_par` in `data/difficulty/holes.json` over 3,000 seeds a cap
 | `clubs` | Copied from the settings |
 | `magic_words` | Three words for the title menus, the scorecard title and the seed page |
 | `sram_magic` | The 16-bit value that marks a save as this seed's, neither byte `$00` or `$FF` |
-| `dress_color` | Peach's dress in the putting view and on the interrupt-play prompt, an NES color from `DRESS_COLOR_FAMILIES` (`golf/core/patches/peach_dress.py`) |
+| `dress_color` | Peach's dress in the putting view and on the interrupt-play prompt, an NES color from `DRESS_COLOR_FAMILIES` (`golf/core/patches/peach_dress.py`), or from a holiday's colors on a holiday (`golf/randomizer/holidays.py`) |
 | `signpost_color` | The brick behind the signpost's banner, an NES color from `SIGNPOST_COLOR_FAMILIES` (`golf/core/patches/signpost_color.py`) |
 | `roof_color` | The club house roof in the walk-out scene, an NES color from `ROOF_COLORS` (`golf/core/patches/clubhouse_roof.py`) |
 
@@ -450,16 +450,23 @@ given beside the settings it resolved to.
 9. **SRAM magic.** Two bytes, each uniform over `$01`-`$FE`, high byte first.
 10. **Colors.** The dress and the signpost brick each come from `draw_family_color`
     (`golf/core/palettes.py`): a family drawn by its weight, then one of its colors
-    uniformly. Every family weighs 1 but the dress's `white`, which weighs 1/11, so 1 dress in 100
-    is white. The
-    roof is one of `ROOF_COLORS`, drawn uniformly, with no families.
+    uniformly. Every family weighs 1 but the dress's `white`, which weighs 1/11, so 1
+    dress in 100 is white. The roof is one of `ROOF_COLORS`, drawn uniformly, with no
+    families. A seed generated on a holiday draws its dress from the holiday's families
+    instead, on the same stream (`golf/randomizer/holidays.py`): Valentine's Day, MAR10
+    Day, St. Patrick's Day, Easter, Masters Sunday (the second Sunday of April), Canada
+    Day, the Fourth of July, Halloween, Thanksgiving, Christmas Eve and Christmas Day,
+    each on the day alone. On a day two of them share, such as Easter on Masters Sunday,
+    each is equally likely. The date is an input to generation beside the settings: the
+    site passes its UTC date, a daily its own date, and `golf-randomize generate` the
+    `--date` it is given, or none. Without a date there is no holiday.
 
 The par mix, the holes, the two transforms, the wind directions, wind speeds, music, magic words, SRAM magic, dress color, signpost color and roof color each draw from their own generator,
 `random.Random(f"{purpose}\0{prng_seed}")`, and the wind seeds from their own hash, so a
 change to one draw leaves the others as they were.
 
-Within one release, the same catalog, curation and settings give the same manifest; the
-tests hold generation to that, and `--seed` relies on it. It is not a promise across
+Within one release, the same catalog, curation, settings and date give the same manifest;
+the tests hold generation to that, and `--seed` relies on it. It is not a promise across
 releases: nothing regenerates a stored seed, and a seed is what the site stored, not its
 inputs (ADR 0024).
 
@@ -480,6 +487,7 @@ A manifest's magic words may be 3 to 6 characters, which both fonts and the menu
 
 ```bash
 golf-randomize generate --seed demo -o demo.json
+golf-randomize generate --seed demo --date 2026-10-31
 golf-randomize generate --mode natural_par --sources nes_open_us --music nes_uk --mercy-point none
 golf-randomize generate --mode vanilla_course --course jp_uk --mirror-chance 50
 golf-randomize generate --experts-per-nine 0
@@ -502,6 +510,8 @@ golf-randomize show demo.json
   `--experts-per-nine` (default 1) or `--no-expert-cap`. The wind profiles are
   `--wind-speed` and `--wind-direction`. Lists are comma-separated; clubs use the choose-clubs labels. It
   writes the manifest to `-o` (default `manifest.json`) and prints the course.
+  `--date YYYY-MM-DD` generates as on that date, for a holiday's dress (**Colors**,
+  above); without it there is no holiday.
 - `--request FILE` takes every setting from a request (**Requests**, above), resolved
   with `--seed`, and records it in the manifest. It stands in for every settings flag
   but `--seed`.

@@ -17,6 +17,7 @@ and docs/randomizer_devplan.md.
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 from golf.core.patches import PatchError, load_credentials
@@ -71,6 +72,7 @@ VANILLA_COURSE = "vanilla_course"
 EXAMPLES = """
 examples:
   golf-randomize generate --seed demo -o demo.json
+  golf-randomize generate --seed demo --date 2026-10-31
   golf-randomize generate --mode natural_par --sources nes_open_us --music nes_uk --mercy-point none
   golf-randomize generate --mode vanilla_course --course jp_uk
   golf-randomize generate --experts-per-nine 0
@@ -260,7 +262,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
     settings = settings_from_args(args, request)
     catalog = Catalog.load(args.catalog)
     curation = CurationSnapshot.load(args.curation)
-    manifest = generate(catalog, curation, settings, request)
+    manifest = generate(catalog, curation, settings, request, args.date)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(manifest.to_json(), indent=2) + "\n")
     for line in summary(manifest, catalog, curation):
@@ -495,6 +497,13 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("manifest.json"),
         help="manifest to write",
+    )
+    gen.add_argument(
+        "--date",
+        type=date.fromisoformat,
+        metavar="YYYY-MM-DD",
+        help="generate as on this date, as the site does with its UTC date: on a "
+        "holiday the dress takes the holiday's colors (default: no date, no holiday)",
     )
     add_settings_arguments(gen)
     gen.set_defaults(func=cmd_generate)
