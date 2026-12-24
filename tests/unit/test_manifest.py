@@ -34,6 +34,7 @@ from golf.randomizer.manifest import (
     Slot,
     StoredDrawRule,
     StoredManifest,
+    canonical_include,
     mode_rules,
     required_roms,
     standard_rules,
@@ -497,6 +498,60 @@ def test_settings_refuse_a_kind_that_cannot_be_included(include):
         Settings(include=frozenset(include))
 
 
+def test_include_holds_selectors_written_after_the_kinds():
+    selector = {"tag": ["pitch_and_putt", "set_piece"], "author": "c0007"}
+    settings = Settings(
+        prng_seed="abc",
+        sources=frozenset({"community"}),
+        include=canonical_include([{"course": "georgia_pines"}, "derived", selector]),
+    )
+    value = manifest(settings=settings)
+    assert value.to_json()["settings"]["include"] == [
+        "derived",
+        selector,
+        {"course": "georgia_pines"},
+    ]
+    assert round_trip(value) == value
+    stored = StoredManifest.from_json(value.to_json())
+    assert stored.settings.include == settings.include
+
+
+def test_a_selector_for_derived_holes_alone_is_the_kind():
+    assert Settings(include=canonical_include([{"kind": "derived"}])) == Settings(
+        include=canonical_include(["derived"])
+    )
+    assert Settings(include=canonical_include([{"kind": ["derived"]}])).include == {
+        "derived"
+    }
+    assert Settings(
+        include=canonical_include([{"kind": "derived", "tag": "short"}])
+    ).include != {"derived"}
+
+
+@pytest.mark.parametrize(
+    "selector",
+    [
+        {},
+        {"par": 3},
+        {"tag": ""},
+        {"tag": []},
+        {"author": 7},
+        {"kind": "loose"},
+        {"lineage": ["a/one", ""]},
+    ],
+)
+def test_settings_refuse_a_selector_they_cannot_match(selector):
+    with pytest.raises(ManifestError, match="include"):
+        Settings(include=canonical_include([selector]))
+
+
+def test_include_lists_an_entry_once():
+    data = manifest().to_json()
+    data["settings"]["include"] = [{"tag": "x"}, {"tag": "x"}]
+    with pytest.raises(ManifestError, match="more than once"):
+        Manifest.from_json(data)
+
+
 def test_the_current_schema_requires_include():
     data = manifest().to_json()
     del data["settings"]["include"]
@@ -600,7 +655,7 @@ def issued(schema: int, **overrides) -> dict:
     return value.to_json() if schema == SCHEMA else as_schema(value.to_json(), schema)
 
 
-@pytest.mark.parametrize("schema", [1, 2, 3, 4, 5, 6, 7, SCHEMA])
+@pytest.mark.parametrize("schema", [1, 2, 3, 4, 5, 6, 7, 8, SCHEMA])
 def test_a_stored_manifest_of_any_schema_reads_as_its_seed_was_made(schema):
     stored = StoredManifest.from_json(issued(schema))
     made = manifest(settings=UNIFORM_SETTINGS)
@@ -644,7 +699,7 @@ def test_a_stored_manifest_of_any_schema_reads_as_its_seed_was_made(schema):
         assert slot.wind == made_slot.dealt_wind == made_slot.wind
 
 
-@pytest.mark.parametrize("schema", [4, 5, 6, 7, SCHEMA])
+@pytest.mark.parametrize("schema", [4, 5, 6, 7, 8, SCHEMA])
 def test_a_stored_seed_that_drew_community_holes_has_them_among_its_sources(schema):
     settings = Settings(
         prng_seed="abc",
@@ -653,7 +708,7 @@ def test_a_stored_seed_that_drew_community_holes_has_them_among_its_sources(sche
         constraints=standard_rules(None),
     )
     data = issued(schema, settings=settings)
-    if schema < SCHEMA:
+    if schema < 8:
         assert data["settings"]["include"] == ["derived", "community"]
     stored = StoredManifest.from_json(data)
     assert stored.settings.sources == frozenset({"nes_open_us", "community"})

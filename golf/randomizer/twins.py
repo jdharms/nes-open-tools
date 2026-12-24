@@ -73,7 +73,7 @@ def signature(entry: CatalogEntry, hole: HoleData) -> HoleSignature:
 
 
 def signatures(catalog: Catalog, store: HoleStore) -> list[HoleSignature]:
-    """A signature per drawable lineage whose hole data is present under the store.
+    """A signature per live lineage whose hole data is present under the store.
 
     Entries whose data is absent are skipped, so a checkout without the JP dump still
     works.

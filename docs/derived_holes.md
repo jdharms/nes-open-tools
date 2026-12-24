@@ -48,7 +48,7 @@ Decisions: ADR 0022 (the entry and its delta) and ADR 0023 (how a seed asks for 
 A derived hole comes from its base's ROM. It is in a pool only when that ROM is among the
 seed's `sources`, a seed that draws one requires that ROM, and `golf-rehydrate` and the
 site's start-up check build and verify it along with the ROM's vanilla holes. A derived
-hole whose base is withdrawn cannot be built and is not drawable.
+hole whose base is withdrawn cannot be built and is not live.
 
 ## The delta
 

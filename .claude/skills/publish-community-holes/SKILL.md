@@ -141,10 +141,21 @@ The same steps, with these differences:
   uv run golf-community course courses/community/<course> <course> --name "<Name>" --author <author> --dry-run
   ```
 
+- Before step 4, ask whether every hole belongs in random draws. A course meant to be
+  played only whole, such as a pitch-and-putt course, or one whose holes jdharms wants
+  only some of in the pool, publishes with `--out-of-default-pool`, and usually a
+  `--tag` naming what its holes are (`pitch_and_putt`), so broad includes can exclude
+  them (ADR 0052; `docs/community_holes.md`, "Out of the default pool"). The flags write
+  `data/catalog/curation.json` in the same step, and the dry run lists the holes left
+  out. For part of a course, clear `default_pool` on the chosen holes afterwards, with
+  jdharms's list.
 - Step 6 does not apply: a course's holes are listed by number.
 - Step 7: ask jdharms whether the course's holes are new at all, and which; 18 new holes
   at once would crowd out every other new one.
-- Step 8: the 18 files under `data/catalog/community/<course>/` and the index.
+- Step 7: a hole out of the default pool counts toward the new-holes guarantee only in
+  seeds that include it, so leave such holes off the new list unless jdharms says.
+- Step 8: the 18 files under `data/catalog/community/<course>/` and the index, and
+  `data/catalog/curation.json` when the flags wrote it.
 
 ## Changing or withdrawing a published hole
 

@@ -104,11 +104,13 @@ Publishing a hole:
 
 `course` lists the course the first time, which needs `--name` and `--author`; later
 they correct its listing in place. It republishes only the holes that changed. Curation
-records (tags, families) are not written; `golf-curate` sets them.
+records (families, display names) are not written; `golf-curate` sets them. The one
+exception is `--out-of-default-pool` and `--tag`, below, which write curation in the same
+step as the index.
 
 `check` loads every live community hole from where publishing put it, against its hash,
 and runs the same checks again. It also reports a credit the registry does not list, and
-a loose hole drawable now with no curation display name, which the rangefinder lists it
+a live loose hole with no curation display name, which the rangefinder lists it
 by; `golf-curate name` sets one. `tests/unit/test_catalog.py` runs it on the checked-in
 index.
 
@@ -177,6 +179,29 @@ To change a hole later, edit its working copy and run `course` again without `--
 To change it later, edit the working copy and run `hole` again: a changed hole is
 `<author>/<slug>@2`, and a changed credit alone corrects the entry in place.
 
+### Out of the default pool
+
+A hole that loses what makes it work when drawn on its own, such as a pitch-and-putt
+course's, is published out of the default pool, and tagged for what it is (ADR 0052,
+[catalog.md](catalog.md), **The default pool**):
+
+```bash
+golf-community course courses/community/<course> <course> --name "<Name>" --author <author> \
+    --out-of-default-pool --tag pitch_and_putt --dry-run
+```
+
+`--out-of-default-pool` writes `"default_pool": false` for every hole published, a
+course's unchanged holes included, and `--tag` (repeatable) adds a tag to each; both go
+to `curation.json` with the index, so commit the two together. The dry run lists the
+holes out of the default pool. A later publish without the flag changes nothing: a hole
+is put back in the default pool by editing its record. `--tag` refuses `new`, which
+`golf-community new add` sets with its dated list.
+
+Such a hole is drawn only by a seed whose settings `include` it, by tag, author, course
+or lineage, or by the course mode playing its course. For part of a course, publish the
+whole course out of the default pool and then clear `default_pool` on the holes meant
+for every seed, or leave them all out and tag the ones a seed may ask for.
+
 ### Withdrawing
 
 When a contributor asks for a hole to be taken down (ADR 0040), or for an editorial
@@ -238,4 +263,6 @@ for them, so publishing needs no rehydrate.
 Community holes are a source of their own beside the two ROMs: they are in a seed's
 pool only when its settings' `sources` name `community` ([manifest.md](manifest.md),
 ADR 0044). Settings may name it alone. They need no ROM, so every checkout and the site
-can load them without rehydrating anything.
+can load them without rehydrating anything. A hole out of the default pool is in it only
+when the settings `include` it, or when a `vanilla_course` names its course, which plays
+a community course's 18 holes as it does a vanilla course's (ADR 0052).

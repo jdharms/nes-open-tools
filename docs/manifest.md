@@ -17,7 +17,7 @@ With the hole list trimmed to one of its 18 slots:
 
 ```json
 {
-  "schema": 8,
+  "schema": 9,
   "generator_version": 7,
   "build_version": 13,
   "finish_abi_version": 3,
@@ -121,7 +121,8 @@ strictly, and a stored seed's is read tolerantly (**Reading stored manifests**, 
 | 8 | 10 | 2 | The unfinished stack adds `peach_eyes`, which gives Peach's irises a color of their own (`$21`, the same in every seed) in place of her hair's in the putting view (`docs/putting_view.md`). A ball coming to rest on a green already in view flashes the flag pink for one frame. |
 | 8 | 11 | 2 | `peach_eyes` hides the flag before it changes the flag's palette, which removes the pink flash. |
 | 8 | 12 | 2 | `peach_dress` also colors her dress on the interrupt-play prompt (Start during a shot), which was pink in every seed. |
-| 8 | 13 | 3 | The unfinished stack adds `bgm_off`, which makes BGM off silence all the music instead of the course theme alone, and which holds the byte the finisher changes to keep the jingles (ADR 0051, `docs/music_format.md`, **BGM off**). This is the current schema and unfinished buildchain. |
+| 8 | 13 | 3 | The unfinished stack adds `bgm_off`, which makes BGM off silence all the music instead of the course theme alone, and which holds the byte the finisher changes to keep the jingles (ADR 0051, `docs/music_format.md`, **BGM off**). Schema 8 is the last whose `include` names only kinds. |
+| 9 | 13 | 3 | `settings`' `include` may hold selectors beside kinds, and curation's `default_pool` keeps a hole out of the pool unless a seed includes it; a `vanilla_course` may name a community course (ADR 0052). The unfinished buildchain is unchanged. This is the current schema and unfinished buildchain. |
 
 Every stored seed of these schemas is read as described below, and finishes through the
 ABI its row names. None is rebuilt.
@@ -141,6 +142,7 @@ for what the seed's pages and its finisher need (ADR 0024):
   seeds deal: the wind those ROMs play. No `include` is none, as in schemas 1 to 3.
 - A schema 4 to 7 seed whose `include` names `community` reads with `community` among
   its `sources` instead, as schema 8 says it (ADR 0044). Its pool held the same holes.
+- A schema 9 seed's `include` selectors are kept as issued (ADR 0052).
 - Schema 5's `constraints` stand in for the `par` and `draw_rule` of schemas 1 to 4, and
   are kept as issued. The draw rule a seed's page shows is the lowest `expert_cap` among
   them, or `uniform` without one. Its mode is the rule among them that is not the expert
@@ -162,8 +164,8 @@ artifact of an existing seed is rewritten by a schema update.
 |---|---|---|
 | `prng_seed` | drawn | The string every random choice comes from |
 | `sources` | both ROMs | Where the pool's holes come from: `nes_open_us`, `mario_open_jp` and `community`, at least one |
-| `include` | none | Kinds of hole added to the pool beside the original ones: `derived` |
-| `exclude_tags` | none | Curation tags that keep a hole out of the pool |
+| `include` | none | Holes added to the pool beside the default pool: the kind `derived`, and selectors (below) |
+| `exclude_tags` | none | Curation tags that keep a hole out of the pool, whatever `include` says |
 | `allow_family_repeats` | false | Whether two holes of one family may share the course |
 | `constraints` | standard, cap 1 | The course's mode and expert cap, below |
 | `wind_speed_profile` | `vanilla` | How the holes' wind speeds are chosen ([wind_profiles.md](wind_profiles.md)) |
@@ -187,12 +189,30 @@ A hole has a source and a kind, both read from how the catalog stores it
 the ROM a vanilla hole is dumped from, `community` for a community hole, and its base's
 for a derived hole; a hole is in the pool only when its source is among the `sources`.
 The site and `Settings()` leave `community` out of the default `sources`; the generate
-form checks it. `include` adds derived holes ([derived_holes.md](derived_holes.md)) where
-`exclude_tags` takes away: original holes are always in the pool, and a derived hole
-only when `include` names `derived`. A new derived hole in the catalog is therefore in no
-pool that did not ask for derived holes, without a tag anyone has to remember. Tags then
-narrow what was added: `--include derived --exclude-tags short` draws derived holes
-other than the short ones. `include` refuses `community`, which is a source.
+form checks it.
+
+`include` adds holes where `exclude_tags` takes away (ADR 0052). The **default pool** is
+every original hole from the `sources` that curation leaves in it
+([catalog.md](catalog.md), **The default pool**); a derived hole
+([derived_holes.md](derived_holes.md)), or a hole curation leaves out with
+`"default_pool": false`, is in the pool only when `include` asks for it. A new derived hole
+in the catalog is therefore in no pool that did not ask for derived holes, without a tag
+anyone has to remember. `include` holds the kind `derived` and selectors, each an object
+naming what a hole must be, in the vocabulary of a rule's `where`: `tag`, `author`,
+`course`, `kind` and `lineage`. Every field must match, and a field given a list matches
+any of it:
+
+```json
+"include": ["derived", {"tag": "pitch_and_putt"}, {"author": "c0004", "kind": "community"}]
+```
+
+`"derived"` is the selector `{"kind": "derived"}`, and settings hold that selector as the
+kind. An include adds holes only from the `sources`, and an excluded tag wins over it:
+`--include derived --exclude-tags short` draws derived holes other than the short ones,
+and an author's holes less their tagged set pieces are `{"author": …}` with that tag
+excluded. `include` refuses `community`, which is a source. The CLI's `--include` takes
+kinds; selectors go in a request file. A course mode needs no `include`: it plays its
+course's own holes whatever their `default_pool` and tags (below).
 
 ### Constraints
 
@@ -209,7 +229,7 @@ A list without `expert_cap` has no cap. The family rule alone is held to beside 
 | `{"rule": "natural_par"}` | Par 68 to 76, rolled per seed; no two par 3s or par 5s in a row, no par 3 on the 18th |
 | `{"rule": "executive"}` | Par 3s and two to six par 4s, rolled per seed, the par 4s split between the nines; no par 5s |
 | `{"rule": "par_3"}` | Eighteen par 3s |
-| `{"rule": "vanilla_course", "course": "jp_uk"}` | A vanilla course's holes, each at its own number |
+| `{"rule": "vanilla_course", "course": "jp_uk"}` | A vanilla course's holes, or a community course's (`georgia_pines`), each at its own number, whatever curation says of them (ADR 0052) |
 | `{"rule": "expert_cap", "per_nine": 1}` | At most so many expert holes on each nine (below) |
 | `{"rule": "new_min", "per_nine": 2}` | At least so many new holes on each nine (below) |
 
@@ -415,9 +435,10 @@ given beside the settings it resolved to.
 `generate(catalog, curation, settings, request)`:
 
 1. **PRNG seed.** The settings' seed, or a fresh one.
-2. **Pool.** Each lineage's newest version that is not withdrawn, is drawable, comes
-   from one of the `sources`, is original or of an included kind, and has no excluded
-   tag. A derived hole comes from its base's source. Holes sharing a curation family form one family; every other hole is a
+2. **Pool.** Each lineage's newest live version that comes from one of the `sources`,
+   is in the default pool or asked for by `include`, and has no excluded tag; a
+   `vanilla_course`'s own course's holes come in whatever their `default_pool` and tags
+   (ADR 0052). A derived hole comes from its base's source. Holes sharing a curation family form one family; every other hole is a
    family of its own, as is every hole when `allow_family_repeats` is on.
 3. **Rules.** `course_rules(settings, rng)`: the settings' `constraints`, each rolled
    rule rolled from the `par_mix` stream; then `distinct_families`, no two holes of one

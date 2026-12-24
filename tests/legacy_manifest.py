@@ -32,9 +32,10 @@ def draw_rule(settings: dict) -> dict:
 
 
 def as_schema(data: dict, schema: int) -> dict:
-    """A current manifest's JSON reshaped as schema 1 to 7: the fields it lacks removed,
+    """A current manifest's JSON reshaped as schema 1 to 8: the fields it lacks removed,
     for schema 4 to 7 the community source as an included kind, and for schema 1 to 4
-    the standard course's `par` and `draw_rule` in place of `constraints`.
+    the standard course's `par` and `draw_rule` in place of `constraints`. Schemas 1 to
+    8 had no selectors in `include`.
 
     The manifest should have been generated as that schema's seeds were, or what a stored
     reader supplies for the missing fields is not what it was made with: as a standard
@@ -45,6 +46,11 @@ def as_schema(data: dict, schema: int) -> dict:
     data = copy.deepcopy(data)
     data["schema"] = schema
     settings = data["settings"]
+    assert all(isinstance(item, str) for item in settings["include"]), (
+        "schemas 1 to 8 had no selectors in include"
+    )
+    if schema == 8:
+        return data
     if COMMUNITY in settings["sources"]:
         assert schema >= 4, "schemas 1 to 3 had no community holes"
         settings["sources"].remove(COMMUNITY)

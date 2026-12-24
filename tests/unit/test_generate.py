@@ -21,6 +21,7 @@ from golf.randomizer.catalog import (
     US_ROM,
     Catalog,
     CatalogEntry,
+    CommunityCourse,
     FileSource,
     HoleId,
     RomSource,
@@ -89,7 +90,7 @@ def test_draws_a_prng_seed_when_the_settings_have_none(real_catalog, real_curati
 
 def test_records_versions_and_round_trips(real_catalog, real_curation):
     manifest = generate(real_catalog, real_curation, Settings(prng_seed="abc"))
-    assert manifest.schema == SCHEMA == 8
+    assert manifest.schema == SCHEMA == 9
     assert manifest.generator_version == GENERATOR_VERSION
     assert manifest.build_version == BUILD_VERSION == 13
     assert manifest.finish_abi_version == FINISH_ABI_VERSION == 3
@@ -296,7 +297,7 @@ def test_a_real_seed_never_repeats_a_curated_family(real_catalog, real_curation)
     pool = build_pool(real_catalog, real_curation, Settings())
     shared = [family for family in pool.families if len(family.members) > 1]
     assert shared, (
-        "no family has two drawable members, so this test would prove nothing"
+        "no family has two members in the pool, so this test would prove nothing"
     )
 
     label_of = {
@@ -666,3 +667,41 @@ def test_every_pair_of_wind_profiles_generates(
     manifest = generate(real_catalog, real_curation, settings)
     assert manifest.settings.wind_speed_profile == speed
     assert manifest.settings.wind_direction_profile == direction
+
+
+def test_a_community_course_out_of_the_default_pool_plays_whole_in_course_mode():
+    def hole(lineage: str) -> CatalogEntry:
+        return CatalogEntry(
+            HoleId.parse(lineage),
+            FileSource(f"community/{lineage}.json"),
+            "0" * 64,
+            3,
+            100,
+            "c0007",
+        )
+
+    course = [hole(f"pnp/{n:02d}") for n in range(1, 19)]
+    loose = [hole(f"c0007/loose_{n}") for n in range(18)]
+    holes = minimal_catalog(extra=[*course, *loose])
+    holes = Catalog(1, holes.entries, {"pnp": CommunityCourse("Pitch", "c0007")})
+    curation = CurationSnapshot.from_json(
+        {f"pnp/{n:02d}": {"default_pool": False} for n in range(1, 19)}
+    )
+    played = Settings(
+        prng_seed="abc",
+        sources=frozenset({COMMUNITY}),
+        constraints=mode_rules({"rule": "vanilla_course", "course": "pnp"}, None),
+    )
+    ids = [str(slot.id) for slot in generate(holes, curation, played).course.holes]
+    assert ids == [f"pnp/{n:02d}" for n in range(1, 19)]
+    for seed in range(10):
+        drawn = generate(
+            holes,
+            curation,
+            Settings(
+                prng_seed=str(seed),
+                sources=frozenset({COMMUNITY}),
+                constraints=mode_rules("par_3", None),
+            ),
+        )
+        assert not any(str(slot.id).startswith("pnp/") for slot in drawn.course.holes)

@@ -7,18 +7,23 @@ from golf.randomizer.catalog import (
     US_ROM,
     Catalog,
     CatalogEntry,
+    CommunityCourse,
     DerivedSource,
     FileSource,
     HoleId,
     RomSource,
 )
 from golf.randomizer.curation import CurationSnapshot
-from golf.randomizer.manifest import Settings
+from golf.randomizer.manifest import Settings, canonical_include, mode_rules
 from golf.randomizer.pool import build_pool
 
 
 def entry(
-    hole_id: str, par: int = 4, rom: str | None = US_ROM, withdrawn: bool = False
+    hole_id: str,
+    par: int = 4,
+    rom: str | None = US_ROM,
+    withdrawn: bool = False,
+    author: str = "Test",
 ) -> CatalogEntry:
     source = (
         FileSource("community/hole.json")
@@ -26,7 +31,7 @@ def entry(
         else RomSource(rom, "course", 1)
     )
     return CatalogEntry(
-        HoleId.parse(hole_id), source, "0" * 64, par, 400, "Test", withdrawn
+        HoleId.parse(hole_id), source, "0" * 64, par, 400, author, withdrawn
     )
 
 
@@ -48,14 +53,14 @@ def test_draws_only_the_newest_version_of_a_lineage():
     assert pool_keys(pool) == {"a/one": ["a/one@2"]}
 
 
-def test_skips_withdrawn_newest_and_undrawable_lineages():
+def test_skips_withdrawn_newest_and_lineages_out_of_the_default_pool():
     holes = catalog(
         entry("a/one"),
         entry("a/one@2", withdrawn=True),
         entry("a/two"),
         entry("a/three"),
     )
-    curation = CurationSnapshot.from_json({"a/two": {"drawable": False}})
+    curation = CurationSnapshot.from_json({"a/two": {"default_pool": False}})
     assert pool_keys(build_pool(holes, curation, Settings())) == {
         "a/three": ["a/three"]
     }
@@ -177,3 +182,101 @@ def test_family_pars_and_members_by_par():
     (family,) = build_pool(holes, curation, Settings()).families
     assert family.pars == {3, 5}
     assert [str(member.id) for member in family.with_par(3)] == ["a/short"]
+
+
+def course_catalog() -> Catalog:
+    """A pitch-and-putt course out of the default pool, a loose hole and a vanilla one."""
+    entries = [
+        *(entry(f"pnp/{n:02d}", 3, rom=None, author="c0007") for n in range(1, 19)),
+        entry("c0007/the_ridge", rom=None, author="c0007"),
+        entry("c0004/the_otter", rom=None, author="c0004"),
+        entry("nes_us/01"),
+    ]
+    return Catalog(
+        1,
+        {item.id: item for item in entries},
+        {"pnp": CommunityCourse("Pitch and Putt", "c0007")},
+    )
+
+
+def pnp_curation(**extra) -> CurationSnapshot:
+    return CurationSnapshot.from_json(
+        {
+            f"pnp/{n:02d}": {"default_pool": False, "tags": ["pitch_and_putt"]} | extra
+            for n in range(1, 19)
+        }
+    )
+
+
+ALL_SOURCES = frozenset({US_ROM, COMMUNITY})
+
+
+def test_holes_out_of_the_default_pool_are_drawn_only_when_included():
+    holes, curation = course_catalog(), pnp_curation()
+    default = pool_keys(build_pool(holes, curation, Settings(sources=ALL_SOURCES)))
+    assert set(default) == {"c0004/the_otter", "c0007/the_ridge", "nes_us/01"}
+    for selector in (
+        {"tag": "pitch_and_putt"},
+        {"course": "pnp"},
+        {"kind": "community", "author": "c0007"},
+    ):
+        settings = Settings(sources=ALL_SOURCES, include=canonical_include([selector]))
+        keys = set(pool_keys(build_pool(holes, curation, settings)))
+        assert keys == set(default) | {f"pnp/{n:02d}" for n in range(1, 19)}
+    one = Settings(
+        sources=ALL_SOURCES,
+        include=canonical_include([{"lineage": ["pnp/07", "pnp/08"]}]),
+    )
+    assert set(pool_keys(build_pool(holes, curation, one))) == set(default) | {
+        "pnp/07",
+        "pnp/08",
+    }
+
+
+def test_an_excluded_tag_wins_over_an_include():
+    settings = Settings(
+        sources=ALL_SOURCES,
+        include=canonical_include([{"author": "c0007"}]),
+        exclude_tags=frozenset({"pitch_and_putt"}),
+    )
+    pool = build_pool(course_catalog(), pnp_curation(), settings)
+    assert set(pool_keys(pool)) == {
+        "c0004/the_otter",
+        "c0007/the_ridge",
+        "nes_us/01",
+    }
+
+
+def test_an_include_adds_holes_only_from_the_sources():
+    settings = Settings(
+        sources=frozenset({US_ROM}), include=canonical_include([{"course": "pnp"}])
+    )
+    pool = build_pool(course_catalog(), pnp_curation(), settings)
+    assert set(pool_keys(pool)) == {"nes_us/01"}
+
+
+def test_a_course_mode_plays_its_course_whatever_curation_says():
+    settings = Settings(
+        sources=frozenset({COMMUNITY}),
+        constraints=mode_rules({"rule": "vanilla_course", "course": "pnp"}, None),
+        exclude_tags=frozenset({"pitch_and_putt"}),
+    )
+    pool = build_pool(course_catalog(), pnp_curation(), settings)
+    assert set(pool_keys(pool)) == {
+        "c0004/the_otter",
+        "c0007/the_ridge",
+        *(f"pnp/{n:02d}" for n in range(1, 19)),
+    }
+    assert pool.places[HoleId.parse("pnp/07")] == ("pnp", 7)
+    assert HoleId.parse("c0007/the_ridge") not in pool.places
+
+
+def test_a_course_mode_brings_in_no_hole_derived_from_its_course():
+    base = entry("nes_us/12", par=5)
+    holes = catalog(base, derived("jdharms/nes_us_12_short", base))
+    settings = Settings(
+        constraints=mode_rules({"rule": "vanilla_course", "course": "nes_us"}, None)
+    )
+    pool = build_pool(holes, CurationSnapshot(), settings)
+    assert pool_keys(pool) == {"nes_us/12": ["nes_us/12"]}
+    assert pool.places[HoleId.parse("nes_us/12")] == ("nes_us", 1)

@@ -232,7 +232,11 @@ def test_a_vanilla_course_is_its_own_hole_in_every_slot():
     assert general == [
         {
             "rule": "count",
-            "where": {"course": "nes_us", "kind": "vanilla", "original_hole": "slot"},
+            "where": {
+                "course": "nes_us",
+                "kind": ["community", "vanilla"],
+                "original_hole": "slot",
+            },
             "scope": [hole],
             "exactly": 1,
         }

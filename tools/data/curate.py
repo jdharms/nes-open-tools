@@ -116,8 +116,8 @@ def cmd_show(args: argparse.Namespace) -> int:
     print(f"  family       {record.family or '-'}")
     if record.tags:
         print(f"  tags         {', '.join(sorted(record.tags))}")
-    if not record.drawable:
-        print("  drawable     no")
+    if not record.default_pool:
+        print("  default pool no")
     if record.display_name:
         print(f"  display name {record.display_name}")
     if record.family:
@@ -145,7 +145,7 @@ def check_lineages(catalog: Catalog, lineages: list[str]) -> None:
     unknown = [one for one in lineages if one not in catalog.newest()]
     if unknown:
         raise CatalogError(
-            f"not a drawable lineage in the catalog: {', '.join(sorted(unknown))}"
+            f"not a live lineage in the catalog: {', '.join(sorted(unknown))}"
         )
 
 

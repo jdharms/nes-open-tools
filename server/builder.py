@@ -161,7 +161,7 @@ class SeedBuilder:
         entries: Iterable[CatalogEntry] | None = None,
         pause: float = PREWARM_PAUSE,
     ) -> int:
-        """Fill the transform caches for `entries`, by default the catalog's drawable
+        """Fill the transform caches for `entries`, by default the catalog's live
         holes; returns how many it filled. The app runs it in a thread at startup when
         `Config.prewarm_transforms` is on.
 
