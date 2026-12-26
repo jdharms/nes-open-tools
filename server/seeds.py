@@ -335,6 +335,27 @@ class SeedRow:
         return self.withdrawn_at is not None
 
 
+@dataclass(frozen=True)
+class SeedHeadline:
+    """What a list of seeds shows of each: its magic words and par."""
+
+    magic_words: tuple[str, ...]
+    par: int
+
+
+def seed_headline(manifest_json: str) -> SeedHeadline:
+    """The headline of a stored seed's manifest text, in any schema.
+
+    It reads only these fields. Reading the whole as a `StoredManifest` checks every
+    hole's wind, which a page listing all of a player's seeds would pay for each.
+    """
+    course = json.loads(manifest_json)["course"]
+    return SeedHeadline(
+        magic_words=tuple(course["magic_words"]),
+        par=sum(hole["par"] for hole in course["holes"]),
+    )
+
+
 def load_seed(db: Database, seed_id: str) -> SeedRow | None:
     """The seed with this URL id, or None when there is none or the text is not a seed id."""
     try:
