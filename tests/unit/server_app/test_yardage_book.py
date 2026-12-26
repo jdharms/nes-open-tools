@@ -1,6 +1,7 @@
 """`/h/<id>/book`: a seed's yardage book and the metadata its rangefinder reads."""
 
 import re
+import time
 from dataclasses import replace
 
 import pytest
@@ -9,10 +10,12 @@ from fastapi.testclient import TestClient
 from golf.core.rng import predict_hole
 from golf.randomizer.authors import Authors
 from golf.randomizer.catalog import US_ROM, HoleStore, content_hash
+from golf.randomizer.daily import daily_date
 from golf.randomizer.manifest import Manifest, Settings
 from golf.rendering.rangefinder import RENDER_VERSION
 from server.app import create_app
 from server.config import Config
+from server.dailies import load_daily
 from server.seeds import SeedHole, insert_seed, load_seed_holes, withdraw_seed
 from server.users import sign_in
 from server.views import COURSE_NAMES
@@ -20,7 +23,7 @@ from server.yardage_book import COURSE, hole_source
 from tests.app_state import app_state
 from tests.stored_seeds import STROKE_INDEXES, store_rating
 from tests.synthetic_holes import built_holes, synthetic_hole
-from tests.unit.server_app.helpers import IPS, UNWRITTEN, FakeBuilder
+from tests.unit.server_app.helpers import IPS, UNWRITTEN, FakeBuilder, generate_seed
 
 #: what the seed's build made; any 18 holes do, since nothing here transforms
 HOLES = [synthetic_hole(number) for number in range(1, 19)]
@@ -233,3 +236,53 @@ def test_a_seed_that_does_not_exist_has_no_book(client):
     metadata = client.get("/h/0000000001/book.json")
     assert metadata.status_code == 404
     assert metadata.headers["content-type"] == "application/json"
+
+
+# -- Rendering ahead of the first view --------------------------------------------------------
+
+
+def prerender_client(tmp_path, builder, **config) -> TestClient:
+    settings = Config(
+        database=":memory:", rangefinder_dir=tmp_path / "rangefinder", **config
+    )
+    return TestClient(create_app(settings, builder=builder))
+
+
+def rendered(tmp_path) -> set[str]:
+    """The content hashes with a whole-hole image."""
+    found = (tmp_path / "rangefinder" / "variants").glob("*/main_pin_*.png")
+    return {path.parent.name for path in found}
+
+
+def wait_for_renders(tmp_path, client: TestClient, seed_id: str) -> None:
+    hashes = {hole.data_hash for hole in load_seed_holes(app_state(client).db, seed_id)}
+    deadline = time.monotonic() + 30
+    while not hashes <= rendered(tmp_path):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+
+def test_a_generated_seeds_book_is_rendered_before_it_is_opened(tmp_path, fake_builder):
+    with prerender_client(tmp_path, fake_builder, prerender_books=True) as client:
+        wait_for_renders(tmp_path, client, generate_seed(client))
+
+
+def test_the_open_dailys_book_is_rendered_from_the_rollover(tmp_path, fake_builder):
+    with prerender_client(
+        tmp_path, fake_builder, prerender_books=True, daily_secret="secret"
+    ) as client:
+        state = app_state(client)
+        deadline = time.monotonic() + 30
+        while (daily := load_daily(state.db, daily_date(state.clock()))) is None:
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+        wait_for_renders(tmp_path, client, daily.seed_id)
+
+
+def test_by_default_a_book_renders_only_when_opened(tmp_path, fake_builder):
+    with prerender_client(tmp_path, fake_builder) as client:
+        seed_id = generate_seed(client)
+        assert app_state(client).prerenderer is None
+        assert rendered(tmp_path) == set()
+        assert client.get(f"/h/{seed_id}/book.json").status_code == 200
+        assert rendered(tmp_path)

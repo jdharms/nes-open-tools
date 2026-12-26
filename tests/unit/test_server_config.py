@@ -20,6 +20,7 @@ def test_an_empty_environment_gives_the_defaults():
     assert config.dev_login is False
     assert config.mystery_seeds is False
     assert config.prewarm_transforms is False
+    assert config.prerender_books is False
     assert config.discord_invite is None
     assert config.discord_invite_enabled is False
 
@@ -39,6 +40,7 @@ def test_every_variable_overrides_its_field():
             "GOLF_DEV_LOGIN": "1",
             "GOLF_MYSTERY_SEEDS": "on",
             "GOLF_PREWARM_TRANSFORMS": "yes",
+            "GOLF_PRERENDER_BOOKS": "true",
             "GOLF_DISCORD_INVITE": "https://discord.gg/example",
         }
     )
@@ -55,6 +57,7 @@ def test_every_variable_overrides_its_field():
         dev_login=True,
         mystery_seeds=True,
         prewarm_transforms=True,
+        prerender_books=True,
         discord_invite="https://discord.gg/example",
     )
 

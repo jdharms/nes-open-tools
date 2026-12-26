@@ -19,12 +19,10 @@ daily's seed gives it a card in the same transaction (`server/dailies.py`), and 
 own round stores the index they hold (`server/round_indexes.py`).
 """
 
-import json
 import sqlite3
 from dataclasses import dataclass
 
 from golf.qr import payload
-from golf.randomizer.manifest import StoredManifest
 from golf.ratings.params import IndexRules
 
 from . import audit
@@ -32,7 +30,7 @@ from .dailies import card_round, rescore_round, to_par
 from .db import Database
 from .ids import is_id, new_id
 from .round_indexes import record_index
-from .seeds import utc_now
+from .seeds import seed_headline, utc_now
 
 #: draws before recording a round gives up on finding an unused public id
 ID_ATTEMPTS = 10
@@ -451,13 +449,13 @@ def rounds_for_user(db: Database, user_id: int) -> list[UserRound]:
         ).fetchall()
     listings = []
     for row in rows:
-        course = StoredManifest.from_json(json.loads(row["manifest"])).course
+        headline = seed_headline(row["manifest"])
         listings.append(
             UserRound(
                 public_id=row["public_id"],
                 seed_id=row["seed_id"],
-                magic_words=course.magic_words,
-                par=course.par,
+                magic_words=headline.magic_words,
+                par=headline.par,
                 slot=row["slot"],
                 total_strokes=row["total_strokes"],
                 total_putts=row["total_putts"],

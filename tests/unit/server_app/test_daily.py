@@ -1,7 +1,9 @@
 """The daily seed on the site: making a day, its cards, its pages, its hidden scores and its
 admin actions (`server/dailies.py`, `server/routes/daily_pages.py`)."""
 
+import asyncio
 import re
+from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
@@ -22,6 +24,7 @@ from server.dailies import (
     load_daily,
     replace_daily,
     roll_over,
+    roll_over_periodically,
     utc_text,
     withdraw_daily,
 )
@@ -739,3 +742,40 @@ def test_a_theme_without_a_description_has_no_paragraph(site, today):
     assert daily.theme.description is None
     for path in ("/", f"/h/{daily.seed_id}"):
         assert "daily-theme-description" not in site.get(path).text
+
+
+def test_the_rollover_reports_the_open_dailys_seed_once_until_it_changes(site, clock):
+    state = app_state(site)
+    seen: list[str] = []
+
+    async def run() -> None:
+        task = asyncio.create_task(
+            roll_over_periodically(
+                state.db,
+                state.builder,
+                state.schedule,
+                SECRET,
+                clock,
+                seconds=0,
+                on_seed=seen.append,
+            )
+        )
+        deadline = asyncio.get_running_loop().time() + 30
+
+        async def until(count: int) -> None:
+            while len(seen) < count:
+                assert asyncio.get_running_loop().time() < deadline
+                await asyncio.sleep(0.01)
+
+        await until(1)
+        # many more looks at the same daily
+        await asyncio.sleep(0.2)
+        assert len(seen) == 1
+        clock.now += timedelta(days=1)
+        await until(2)
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run())
+    assert len(seen) == len(set(seen)) == 2

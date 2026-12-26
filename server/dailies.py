@@ -1203,14 +1203,22 @@ async def roll_over_periodically(
     clock: Callable[[], datetime],
     seconds: float = ROLLOVER_SECONDS,
     ratings: Ratings | None = None,
+    on_seed: Callable[[str], None] | None = None,
 ) -> None:
     """The app's rollover: look now, then every `seconds`, until canceled. A failure is
-    logged and tried again at the next look."""
+    logged and tried again at the next look.
+
+    `on_seed` is called with the open daily's seed id at the first look that finds it and
+    whenever it changes, whether the day turned or an admin replaced the seed."""
+    seen = None
     while True:
         try:
-            await run_in_threadpool(
+            daily = await run_in_threadpool(
                 roll_over, db, builder, schedule, secret, clock(), ratings
             )
+            if on_seed is not None and daily.seed_id != seen:
+                on_seed(daily.seed_id)
+            seen = daily.seed_id
         except BuilderUnavailableError as problem:
             log.error("cannot generate the daily until this is fixed: %s", problem)
         except Exception:

@@ -17,7 +17,8 @@ in this package.
   templates, the static mounts and the error pages. Shared objects live on `app.state`:
   `config`, `strings`, `pages`, `discord`, `rate_limiter`, `renders` (the yardage
   books' render cache), `schedule` (the daily seed's weekly schedule) and `clock`, and
-  `db`, `builder`, `ratings` (the latest ratings run, `server/ratings.py`) and `timings`
+  `db`, `builder`, `ratings` (the latest ratings run, `server/ratings.py`), `prerenderer`
+  (`server/prerender.py`, None unless `Config.prerender_books`) and `timings`
   once the lifespan has started. Nothing is module-level state, so each test
   builds its own app.
 - The routes are in `server/routes/`, one module per part of the URL space, each with a
@@ -63,7 +64,8 @@ in this package.
   `SavedSettings`, with `fit` to start a seed's form from them and `to_save` for what a
   download remembers),
   `server/views.py` (what a page shows, as dataclasses, and the download file name),
-  `server/yardage_book.py` (a seed's yardage book as rangefinder metadata;
+  `server/yardage_book.py` (a seed's yardage book as rangefinder metadata, and `render_hole`, which it shares with
+  the prerenderer;
   `docs/yardage_book.md`), `server/rangefinder.py` (the rangefinder's metadata: the
   vanilla renders and the community holes, rendered on first ask) and
   `server/ratelimit.py`.
@@ -75,6 +77,12 @@ in this package.
   is not stored yet, first refitting the ratings for the day if it has no run.
   `create_app(rollover_seconds=None)` runs none, for tests that make dailies by hand with
   `ensure_daily`.
+- With `Config.prerender_books` (`GOLF_PRERENDER_BOOKS`), the lifespan runs
+  `server/prerender.py`'s `BookPrerenderer`, a thread that renders queued seeds' yardage
+  books a hole at a time (ADR 0054). Code that stores a seed outside the rollover queues
+  it with `app.state.prerenderer.add` after the insert; the rollover queues the open
+  daily whenever its seed changes, an admin's replacement included. The queue only warms
+  the render cache: nothing may assume a book is rendered.
 - `server/auth.py` holds sign-in: `DiscordClient` (the two OAuth2 calls), `safe_next` for
   return paths, and `current_user(request)`, the one way a route gets the signed-in
   `User`. It also renews the session cookie, at most once a day, so a sign-in lasts

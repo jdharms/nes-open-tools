@@ -9,6 +9,7 @@ import pytest
 
 from golf.core.rng import predict_hole
 from golf.randomizer.catalog import (
+    US_ROM,
     Catalog,
     CatalogEntry,
     DerivedSource,
@@ -19,7 +20,13 @@ from golf.randomizer.catalog import (
 )
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.generate import generate
-from golf.randomizer.manifest import Manifest, Settings, StoredManifest, required_roms
+from golf.randomizer.manifest import (
+    Manifest,
+    Settings,
+    StoredManifest,
+    required_roms,
+    standard_rules,
+)
 from server.db import Database
 from server.seeds import (
     ID_LENGTH,
@@ -41,10 +48,12 @@ from server.seeds import (
     manifest_text,
     new_qr_seed_id,
     restore_seed,
+    seed_headline,
     unfilled_seeds,
     withdraw_seed,
 )
 from server.users import sign_in
+from tests.legacy_manifest import as_schema
 from tests.stored_seeds import store_seed, unfill
 from tests.synthetic_holes import synthetic_hole
 
@@ -411,3 +420,20 @@ def test_a_seed_stored_before_its_holes_were_is_found_and_not_shown(db, manifest
     with pytest.raises(RuntimeError, match="golf-site-backfill from server-v4.1.3"):
         load_seed(db, seed_id)
     assert seed_row(db, filled).id == filled
+
+
+@pytest.mark.parametrize("schema", [1, 4, 8, None])
+def test_a_headline_is_the_whole_manifests_words_and_par(schema):
+    # settings every schema could hold, so one manifest reshapes as any of them
+    settings = Settings(
+        prng_seed="headline",
+        constraints=standard_rules(None),
+        sources=frozenset({US_ROM}),
+    )
+    issued = generate(Catalog.load(), CurationSnapshot.load(), settings).to_json()
+    if schema is not None:
+        issued = as_schema(issued, schema)
+    course = StoredManifest.from_json(issued).course
+    headline = seed_headline(json.dumps(issued))
+    assert headline.magic_words == course.magic_words
+    assert headline.par == course.par

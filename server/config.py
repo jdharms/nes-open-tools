@@ -59,6 +59,9 @@ class Config:
     #: fill the transform caches for every catalog hole in the background at startup,
     #: giving way to builds (`SeedBuilder.prewarm`); off, each hole fills on first use
     prewarm_transforms: bool = False
+    #: render each new seed's yardage book in the background once it is stored
+    #: (`server/prerender.py`); off, a book renders when it is first opened
+    prerender_books: bool = False
     #: the key a daily's PRNG seed is hashed under (`golf/randomizer/daily.py`); without
     #: one the site generates no dailies
     daily_secret: str | None = None
@@ -93,6 +96,8 @@ class Config:
             log_level=get("log_level") or defaults.log_level,
             mystery_seeds=(get("mystery_seeds") or "").strip().lower() in TRUE_WORDS,
             prewarm_transforms=(get("prewarm_transforms") or "").strip().lower()
+            in TRUE_WORDS,
+            prerender_books=(get("prerender_books") or "").strip().lower()
             in TRUE_WORDS,
             daily_secret=get("daily_secret"),
             discord_invite=get("discord_invite"),

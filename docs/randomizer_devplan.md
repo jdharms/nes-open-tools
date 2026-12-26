@@ -304,6 +304,7 @@ ships), the Discord client id and secret `GOLF_DISCORD_CLIENT_ID` and
 `GOLF_ADMIN_USERS`, the host users `GOLF_HOST_USERS`, the development login bypass `GOLF_DEV_LOGIN`, the log level
 `GOLF_LOG_LEVEL`, `GOLF_MYSTERY_SEEDS`, which turns on the mystery seed page,
 `GOLF_PREWARM_TRANSFORMS`, which fills the hole transform caches at startup,
+`GOLF_PRERENDER_BOOKS`, which renders each new seed's yardage book in the background,
 `GOLF_DISCORD_INVITE`, the community Discord server's invite, which `/discord` redirects
 to and the footer and home page link through, and
 `GOLF_DAILY_SECRET`, the key a daily seed's PRNG seed is hashed under, without which the
