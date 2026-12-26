@@ -23,8 +23,8 @@ Sunday step outside the arc.
 | Tuesday | Easy to medium | Standard, one expert hole a nine, vanilla wind or vanilla with no strong holes |
 | Wednesday | Medium | Standard, one expert hole a nine, strong wind |
 | Thursday | Hard | Standard, one expert hole a nine, every hazard water, a wind that turns strong partway (back-nine pressure, a storm rolling in or one passing), with a direction profile (veering, backing or out and back) |
-| Friday | Casual Friday | Par 3s, derived holes included, any wind: every speed and direction profile |
-| Saturday | Hardest | Natural par, two expert holes a nine, strong wind, from vanilla directions or turning round the compass |
+| Friday | Casual Friday | Par 3s, derived holes included, any speed profile but `strong`, any direction profile |
+| Saturday | Hardest | Natural par, two expert holes a nine, vanilla wind with no gentle holes, a storm (rolling in or passing), a dying wind or back-nine pressure, from vanilla directions or turning round the compass |
 | Sunday | Sunday Classic | A vanilla US ROM course with a storm, from vanilla directions or turning round the compass; mirrored whole or not at all. US ROM only |
 
 Every day but Sunday has a 50% mirror chance and a 50% hazard chance, save Thursday's
@@ -44,8 +44,8 @@ rated without its terrain and pin terms, as a build the site has not seen.
 | Tuesday | +8.3 | 1.9 | +5.7 to +10.7 | +2.5 | 1.6 | 15% |
 | Wednesday | +10.2 | 1.9 | +7.7 to +12.8 | +4.3 | 1.7 | 15% |
 | Thursday | +8.8 | 2.0 | +6.0 to +11.6 | +3.0 | 1.7 | 13% |
-| Friday | +4.9 | 1.5 | +3.0 to +6.8 | +2.5 | 4.3 | 0% |
-| Saturday | +11.7 | 2.0 | +8.9 to +14.2 | +4.3 | 1.3 | 23% |
+| Friday | +4.9 | 1.6 | +2.7 to +7.1 | +2.5 | 4.3 | 0% |
+| Saturday | +10.3 | 2.2 | +7.3 to +13.2 | +2.7 | 1.3 | 23% |
 | Sunday | +2.6 | 1.2 | +1.1 to +4.2 | +2.5 | 0 | 100% |
 
 ## Why
@@ -87,6 +87,10 @@ rated without its terrain and pin terms, as a build the site has not seen.
   `no_strong` would have closed the step as much; jdharms chose to lower Tuesday.
 - **Wednesday is strong wind all round.** Every storm profile rates calmer than
   Tuesday's vanilla or moderate wind, since a storm covers only part of the round.
+- **Only Wednesday has strong wind on all 18 holes** (jdharms, 2026-12-26). In the week of
+  2026-12-23 Friday and Saturday both drew `strong` too, and three such courses in four
+  days noticeably fatigued players. It is also Wednesday's own flavor, which other days
+  having it lessens. Leaving it out barely moves Friday's rating.
 - **Thirsty Thursday** (jdharms, 2026-12-23). Every bunker is water. It takes the place of
   Ten-Club Thursday, a bag of at most 10 clubs, which the community had tired of, and is
   on trial.
@@ -107,6 +111,9 @@ rated without its terrain and pin terms, as a build the site has not seen.
   figures say whether that matters.
 - **Saturday and Sunday may turn round the compass.** `veering` and `backing` rate as
   vanilla directions do, so they add a twist without changing either day's difficulty.
+- **Saturday's wind varies** (jdharms, 2026-12-26): `no_gentle`, or one of the four storm
+  profiles. They rate about 1.6 strokes calmer than `strong`, which leaves Saturday level
+  with Wednesday; its second expert hole a nine is what keeps it there.
 - **Saturday caps expert holes at two a nine.** With no cap a Saturday rated about 1.3
   strokes harder and its hardest tenth about 1.7, beyond what the arc needs.
 

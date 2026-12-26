@@ -288,7 +288,7 @@ Each is how the code stands.
 | D2 | Weights in the schedule's weighted choices | Every choice equally likely |
 | D3 | Sunday's "wind profile such as a storm" | Speed is one of the four storms (`storm_rolling_in`, `storm_passing`, `dying_wind`, `back_nine_pressure`); direction stays `vanilla`. The course is one of the US ROM's three (`nes_us`, `nes_uk`, `nes_japan`), equally likely |
 | D4 | Saturday's "perhaps a 10-club bag" | Thursday's bag is at most 10 clubs, nothing banned (`"clubs": {"max": 10}`); Saturday sets no club rules. From 2026-12-23 Thursday has a full bag and every hazard water ([schedule.md](schedule.md)) |
-| D5 | Friday's "any wind" | Every speed profile and every direction profile, equally likely |
+| D5 | Friday's "any wind" | Every speed profile and every direction profile, equally likely. From 2026-12-26 every speed profile but `strong` ([schedule.md](schedule.md)) |
 | D6 | Derived and community holes | Friday includes derived holes (ADR 0028), which add forward-tee par 3s to its pool. No other day includes any, so they draw vanilla holes only, as a default seed does. No day includes community holes |
 
 ### Making a day (task 13)

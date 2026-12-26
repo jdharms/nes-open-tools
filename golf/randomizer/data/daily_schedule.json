@@ -209,10 +209,6 @@
             },
             {
               "weight": 1,
-              "value": "strong"
-            },
-            {
-              "weight": 1,
               "value": "no_gentle"
             },
             {
@@ -296,7 +292,30 @@
             "per_nine": 2
           }
         ],
-        "wind_speed_profile": "strong",
+        "wind_speed_profile": {
+          "one_of": [
+            {
+              "weight": 1,
+              "value": "no_gentle"
+            },
+            {
+              "weight": 1,
+              "value": "storm_rolling_in"
+            },
+            {
+              "weight": 1,
+              "value": "dying_wind"
+            },
+            {
+              "weight": 1,
+              "value": "storm_passing"
+            },
+            {
+              "weight": 1,
+              "value": "back_nine_pressure"
+            }
+          ]
+        },
         "wind_direction_profile": {
           "one_of": [
             {
