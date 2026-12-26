@@ -39,6 +39,7 @@ from .dailies import (
 from .db import Database, DatabaseError
 from .logging import request_id
 from .pages import PageCatalog
+from .prerender import BookPrerenderer
 from .ratelimit import GENERATE_CAPACITY, GENERATE_REFILL_SECONDS, RateLimiter
 from .ratings import Ratings
 from .round_indexes import backfill as backfill_round_indexes
@@ -207,6 +208,14 @@ def create_app(
             )
             if prewarmer is not None:
                 prewarmer.start()
+            prerenderer = (
+                BookPrerenderer(db, app.state.renders)
+                if config.prerender_books
+                else None
+            )
+            app.state.prerenderer = prerenderer
+            if prerenderer is not None:
+                prerenderer.start()
             sink = timings if timings is not None else TimingSink(db)
             app.state.timings = sink
             flusher = (
@@ -224,6 +233,7 @@ def create_app(
                         app.state.clock,
                         rollover_seconds,
                         ratings,
+                        None if prerenderer is None else prerenderer.add,
                     )
                 )
                 if config.dailies_enabled and rollover_seconds is not None
@@ -236,7 +246,9 @@ def create_app(
                     roller.cancel()
                     with suppress(asyncio.CancelledError):
                         await roller
-                # The fill stops between holes, so a restart waits for one at most.
+                # Both stop between holes, so a restart waits for one of each at most.
+                if prerenderer is not None:
+                    await run_in_threadpool(prerenderer.stop)
                 stop_prewarm.set()
                 if prewarmer is not None:
                     await run_in_threadpool(prewarmer.join)

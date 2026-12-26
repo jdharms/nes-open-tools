@@ -234,6 +234,7 @@ variables:
 | `GOLF_DAILY_SECRET` | unset | The key the daily seed's PRNG seed is hashed under (ADR 0033). Set, the site generates each day's daily at 09:00 UTC; unset, it generates none. Keep it private and fixed |
 | `GOLF_DISCORD_INVITE` | unset | The community Discord server's invite, an `https` URL. Set, `/discord` redirects to it and the footer and home page link there; unset, they show no link and `/discord` is not found |
 | `GOLF_PREWARM_TRANSFORMS` | off | Fill the hole transform caches for the whole catalog in the background at startup, giving way to builds (`1`, `true`, `yes` or `on`); off, each hole fills when a seed first draws it (`docs/hole_transforms.md`) |
+| `GOLF_PRERENDER_BOOKS` | off | Render each new seed's yardage book in the background once it is stored (`1`, `true`, `yes` or `on`); off, a book renders when it is first opened (`docs/yardage_book.md`) |
 
 For development, keep these in a `.env` file in the repository root (gitignored) and run
 `uv run --env-file .env golf-site --reload`, or set `UV_ENV_FILE=.env` in your shell so

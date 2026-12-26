@@ -8,7 +8,8 @@ tee shot. It is at `/h/<id>/book`, linked from the seed page, and stays up when 
 seed is withdrawn, as the seed page does.
 
 Code: `server/yardage_book.py` (the book's metadata), `server/seeds.py` (the stored holes),
-`golf/rendering/hole_renders.py` (the renders), `server/templates/_rangefinder.html` and
+`golf/rendering/hole_renders.py` (the renders), `server/prerender.py` (rendering them ahead
+of the first view), `server/templates/_rangefinder.html` and
 `server/static/rangefinder/` (the viewer the book shares with `/rangefinder`).
 
 ## What a book shows
@@ -61,8 +62,16 @@ while it is unrated; the rangefinder's are each hole's `handicap` on its own cou
   `images/` are not used.
 - Only the seed's pin is rendered. Another seed with the same hole at another pin adds
   that pin's two images.
-- A first view renders up to 18 holes, about half a second. Seed creation renders
-  nothing.
+- A book takes up to 18 holes' rendering, about half a second on the development machine
+  and typically 0.8 to 1 second in production.
+- With `GOLF_PRERENDER_BOOKS` on, a background thread renders each seed's book once the
+  seed is stored (ADR 0054): a generated or mystery seed when its request stores it, and
+  the open daily when the rollover first sees its seed, which a restart or an admin's
+  replacement makes it do again. It pauses after each hole to leave requests room, so a
+  book is ready a second or two after its seed. Creating a seed waits for none of it.
+- The queue is not kept across a restart, and seeds stored before the setting was on are
+  not queued. Those books, and one opened before its turn, render on first view. So does
+  every book with the setting off.
 - The renders are a cache. `golf-rehydrate` clears `variants/` whenever it renders the
   rangefinder, and nothing else removes them; a seed whose holes all came from a seeded
   transform takes about 400 KB on disk once viewed.

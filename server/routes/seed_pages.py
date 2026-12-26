@@ -33,6 +33,7 @@ from ..forms import (
     request_from_state,
     to_save,
 )
+from ..prerender import BookPrerenderer
 from ..ratelimit import client_key
 from ..ratings import Ratings, seed_rating, seed_stroke_indexes
 from ..round_indexes import player_index, seed_play
@@ -153,7 +154,7 @@ def seed_router(templates: Jinja2Templates, mystery_seeds: bool = False) -> APIR
             manifest = seed_builder.generate(settings, asked, today)
         built = seed_builder.build(manifest, sample)
         with sample.phase("insert"):
-            return insert_seed(
+            seed_id = insert_seed(
                 request.app.state.db,
                 manifest,
                 built.unfinished_ips,
@@ -162,6 +163,10 @@ def seed_router(templates: Jinja2Templates, mystery_seeds: bool = False) -> APIR
                 creator_id=None if user is None else user.id,
                 rater=request.app.state.ratings,
             )
+        prerenderer: BookPrerenderer | None = request.app.state.prerenderer
+        if prerenderer is not None:
+            prerenderer.add(seed_id)
+        return seed_id
 
     def mystery_page(
         request: Request,

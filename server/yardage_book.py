@@ -3,7 +3,8 @@
 The book shows each hole with its transforms applied, at the seed's pin, with the wind of
 its tee shot and the seed's rated stroke index. Every hole is read from `hole_data`, where the seed's build left it
 (ADR 0021, ADR 0024), so the book needs neither the catalog nor the hole store. The images
-are rendered the first time a book asks for them (`golf/rendering/hole_renders.py`).
+are a cache (`golf/rendering/hole_renders.py`): `server/prerender.py` fills it in the
+background once a seed is stored, and a book renders whatever its holes still lack.
 
 Each hole also says where it comes from, for Stream Mode's header
 (`docs/stream_mode.md`): a vanilla hole its ROM, course and number, any other its
@@ -20,7 +21,7 @@ from golf.randomizer.authors import Authors
 from golf.randomizer.curation import CurationSnapshot
 from golf.randomizer.manifest import Slot, StoredSlot
 from golf.randomizer.wind import compass
-from golf.rendering.hole_renders import HoleRenders
+from golf.rendering.hole_renders import HoleRender, HoleRenders
 from golf.rendering.rangefinder import RENDER_VERSION
 
 from .db import Database
@@ -60,6 +61,14 @@ def hole_source(
     }
 
 
+def render_hole(
+    db: Database, renders: HoleRenders, hole: SeedHole
+) -> tuple[dict[str, Any], HoleRender]:
+    """The seed's hole as built, and its renders at the seed's pin, made if missing."""
+    data = load_hole_data(db, hole.data_hash)
+    return data, renders.ensure(hole.data_hash, hole.pin_index, data)
+
+
 def yardage_book(
     db: Database,
     row: SeedRow,
@@ -86,8 +95,7 @@ def yardage_book(
     for hole, slot, stroke_index in zip(
         load_seed_holes(db, row.id), course.holes, stroke_indexes, strict=True
     ):
-        data = load_hole_data(db, hole.data_hash)
-        render = renders.ensure(hole.data_hash, hole.pin_index, data)
+        data, render = render_hole(db, renders, hole)
         direction, speed = tee_wind(slot)
         holes.append(
             {
