@@ -140,6 +140,20 @@ def test_every_hazard_is_water_on_thirsty_thursday():
         assert settings.clubs == ClubRules()
 
 
+def test_only_wednesday_has_strong_wind_all_round():
+    strong = set()
+    for name, plan in Schedule.load().weekdays.items():
+        speed = plan.request["wind_speed_profile"]
+        options = (
+            [option["value"] for option in speed["one_of"]]
+            if isinstance(speed, dict)
+            else [speed]
+        )
+        if "strong" in options:
+            strong.add(name)
+    assert strong == {"wednesday"}
+
+
 def test_community_holes_join_every_day_but_sunday_and_the_us_only_monday():
     weekdays = Schedule.load().weekdays
     for name in ("tuesday", "wednesday", "thursday", "friday", "saturday"):
