@@ -94,6 +94,7 @@ def test_the_form_lists_every_mode_course_chance_music_and_club_but_the_putter()
         "natural_par",
         "executive",
         "par_3",
+        "french_vanilla",
         "vanilla_course",
     )
     assert len(COURSE_CHOICES) == 8
@@ -194,6 +195,23 @@ def test_a_vanilla_course_takes_its_own_rom_and_no_cap():
     assert request["constraints"] == [{"rule": "vanilla_course", "course": "jp_uk"}]
     settings = submit(mode="vanilla_course", course="nes_us", sources=set())
     assert settings.sources == {US_ROM} and settings.experts_per_nine is None
+
+
+def test_french_vanilla_takes_nes_open_alone_and_no_cap_whatever_is_sent():
+    for sources in (set(), {JP_ROM}, {US_ROM, JP_ROM, COMMUNITY}):
+        request = request_from_state(
+            state(
+                mode="french_vanilla",
+                sources=sources,
+                draw_rule="experts_0",
+                new_min=True,
+            )
+        )
+        assert request["sources"] == [US_ROM]
+        assert request["constraints"] == [{"rule": "french_vanilla"}]
+        assert "include" not in request
+    settings = submit(mode="french_vanilla", mirror_chance="50")
+    assert settings.experts_per_nine is None and settings.mirror_chance == 50
 
 
 @pytest.mark.parametrize("mode", ["par_3", "executive"])

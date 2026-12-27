@@ -150,6 +150,7 @@ def test_the_expert_cap_flags_choose_the_cap(tmp_path):
             mode_rules({"rule": "vanilla_course", "course": "nes_uk"}, None),
             None,
         ),
+        (["--mode", "french_vanilla"], mode_rules("french_vanilla", None), None),
     ]:
         completed = run("generate", "--seed", "rule", "-o", path, *args)
         assert completed.returncode == 0, completed.stderr
@@ -242,6 +243,11 @@ def test_argparse_refuses_a_mode_there_is_not(tmp_path):
             ],
             "takes no --experts-per-nine",
         ),
+        (
+            ["--mode", "french_vanilla", "--experts-per-nine", "1"],
+            "takes no --experts-per-nine",
+        ),
+        (["--mode", "french_vanilla", "--course", "nes_us"], "--course names"),
     ],
 )
 def test_generate_refuses_a_course_without_its_mode(tmp_path, args, message):
@@ -347,6 +353,7 @@ def test_rules_lists_the_rules_a_request_may_use():
     assert listed == [
         "executive",
         "expert_cap",
+        "french_vanilla",
         "natural_par",
         "new_min",
         "par_3",

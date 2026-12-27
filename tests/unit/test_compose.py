@@ -9,6 +9,7 @@ import random
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from itertools import groupby
 
 import pytest
 
@@ -84,6 +85,24 @@ def vanilla(course: str):
     return lambda card: card.ids == [f"{course}/{hole:02d}" for hole in range(1, 19)]
 
 
+def french_vanilla(card: Card) -> bool:
+    """NES Open's holes at their own numbers: two par 3s, five par 4s and two par 5s on
+    each nine, no more than two par 3s or par 5s in a row, and no course giving more than
+    seven holes or three in a row."""
+    courses = [hole.split("/")[0] for hole in card.ids]
+    return (
+        [int(hole.split("/")[1]) for hole in card.ids] == list(range(1, 19))
+        and set(courses) <= {"nes_us", "nes_japan", "nes_uk"}
+        and max(Counter(courses).values()) <= 7
+        and all(len(list(run)) <= 2 for _, run in groupby(courses))
+        and all(len(list(run)) <= 2 for par, run in groupby(card.pars) if par != 4)
+        and all(
+            Counter(nine) == {3: 2, 4: 5, 5: 2}
+            for nine in (card.pars[:9], card.pars[9:])
+        )
+    )
+
+
 def capped(rules: list[dict], cap: int | None) -> list[dict]:
     return rules if cap is None else [*rules, {"rule": "expert_cap", "per_nine": cap}]
 
@@ -100,6 +119,18 @@ MODES = {
     "par_3": (
         {"include": ["derived"], "constraints": capped([{"rule": "par_3"}], 1)},
         lambda c: c.pars == [3] * 18,
+    ),
+    "french_vanilla": (
+        {"sources": [US_ROM], "constraints": [{"rule": "french_vanilla"}]},
+        french_vanilla,
+    ),
+    # the rule names its holes, so a wider pool draws the same kind of course
+    "french_vanilla_every_source": (
+        {
+            "sources": [US_ROM, JP_ROM, "community"],
+            "constraints": [{"rule": "french_vanilla"}],
+        },
+        french_vanilla,
     ),
     **{
         f"vanilla_{course}": (
@@ -330,6 +361,20 @@ def test_a_hole_with_a_twin_is_no_likelier_than_one_without():
     assert abs(seen["t/twin_a"] + seen["t/twin_b"] - expected) < 0.1
     assert abs(seen["t/twin_a"] - expected / 2) < 0.12
     assert abs(seen["t/four_0"] - expected) < 0.1
+
+
+def test_french_vanilla_shuts_no_hole_out_and_favors_none(catalog, curation):
+    """Each slot has three holes, so an even draw gives each a third of the seeds. With
+    par 3s and par 5s kept apart, UK 17 came up on 14% and UK 12 on 44% (ADR 0054)."""
+    request, _ = MODES["french_vanilla"]
+    problem = problem_for(request, catalog, curation)
+    seen = Counter(
+        str(hole.id)
+        for seed in range(400)
+        for hole in problem.draw(random.Random(seed), mix=800)
+    )
+    assert len(seen) == 54
+    assert min(seen.values()) / 400 > 0.2 and max(seen.values()) / 400 < 0.46
 
 
 # -- Mixing ------------------------------------------------------------------------------------

@@ -34,6 +34,7 @@ CARD_TEXT = {
     "seed.card.mode_natural_par": "natural_par",
     "seed.card.mode_executive": "executive",
     "seed.card.mode_par_3": "par_3",
+    "seed.card.mode_french_vanilla": "french_vanilla",
     "seed.card.mode_vanilla_course": '{rom}|"{course}"',
     "round.card.title": "{words}",
     "round.card.player_one": "one|{name}",
@@ -111,7 +112,9 @@ def test_a_seeds_card_names_its_words_par_and_length(fake_builder):
     assert tags["description"] == f"{par}|{yards}|standard"
 
 
-@pytest.mark.parametrize("mode", ["standard", "natural_par", "executive", "par_3"])
+@pytest.mark.parametrize(
+    "mode", ["standard", "natural_par", "executive", "par_3", "french_vanilla"]
+)
 def test_a_seeds_card_names_its_mode(fake_builder, mode):
     with dev_client(fake_builder, strings=card_strings()) as test_client:
         seed_id = generate_seed(test_client, seed_form(mode=mode))

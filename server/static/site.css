@@ -411,9 +411,9 @@ main p:is(.latest-update, .discord-invite) a:is(:hover, :focus-visible) {
     0 0 0 2px var(--pico-del-color);
 }
 
-/* The course select is for a vanilla course alone, and a vanilla course ignores the
-   sources and the expert cap. Without :has() every field shows, and the server ignores
-   what a vanilla course does not read. */
+/* The course select is for a vanilla course alone. A vanilla course and French Vanilla
+   name their own holes, so they ignore the sources and the expert cap. Without :has()
+   every field shows, and the server ignores what the mode does not read. */
 #generate-form .vanilla-only {
   display: none;
 }
@@ -423,7 +423,8 @@ main p:is(.latest-update, .discord-invite) a:is(:hover, :focus-visible) {
   display: block;
 }
 
-#generate-form:has(#generate-mode option[value="vanilla_course"]:checked) .not-vanilla {
+#generate-form:has(#generate-mode option[value="vanilla_course"]:checked) .not-vanilla,
+#generate-form:has(#generate-mode option[value="french_vanilla"]:checked) .not-vanilla {
   display: none;
 }
 

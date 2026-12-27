@@ -30,13 +30,15 @@
           {% elif mode == "natural_par" %}{{ t_plain("generate.mode.natural_par") }}
           {% elif mode == "executive" %}{{ t_plain("generate.mode.executive") }}
           {% elif mode == "par_3" %}{{ t_plain("generate.mode.par_3") }}
+          {% elif mode == "french_vanilla" %}{{ t_plain("generate.mode.french_vanilla") }}
       {% else %}{{ t_plain("generate.mode.vanilla_course") }}{% endif %}
         </option>
       {% endfor %}
     </select>
     <small id="generate-mode-help">{{ t("generate.mode.help") }}</small>
 
-    {# Shown only for a vanilla course, by site.css; a vanilla course ignores the sources and the cap. #}
+    {# Shown only for a vanilla course, by site.css; a vanilla course ignores the sources and the cap,
+       as French Vanilla does. #}
     <div class="vanilla-only">
       <label for="generate-course">{{ t("generate.course.label") }}</label>
       <select id="generate-course" name="course">

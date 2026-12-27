@@ -33,6 +33,10 @@ text = "Executive Course (Short course, no par 5s)"
 note = "plain: mode option; eighteen par 3s, par 54"
 text = "Par 3 Course (Par 54)"
 
+[generate.mode.french_vanilla]
+note = "plain: mode option; NES Open's three courses mixed, each hole at its own number; par 72, at most seven holes from one course"
+text = "NES Open French Vanilla"
+
 [generate.mode.vanilla_course]
 note = "plain: mode option; one cartridge course, holes 1-18 in order; pick which below"
 text = "Vanilla Course"

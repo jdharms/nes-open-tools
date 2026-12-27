@@ -42,6 +42,10 @@ BUILT = {
         54,
     ),
     "standard": ({}, 72),
+    "french_vanilla": (
+        {"sources": [US_ROM], "constraints": [{"rule": "french_vanilla"}]},
+        72,
+    ),
     "vanilla_nes_us": (vanilla_course("nes_us", US_ROM), 72),
     "vanilla_jp_uk": (vanilla_course("jp_uk", JP_ROM), 72),
 }
@@ -87,6 +91,13 @@ def test_a_mode_seed_builds_and_carries_its_course(name, vanilla, catalog, store
     assert unfinished.course_stats.total_par == course.par
     for cell in PAR_TOTAL_CELLS:
         assert rom.read_switched(cell, SCORECARD_BANK, 2) == digits
+
+
+def test_french_vanilla_needs_only_the_us_rom(catalog):
+    settings = resolve(BUILT["french_vanilla"][0], "roms")
+    manifest = generate(catalog, CurationSnapshot.load(), settings)
+    assert manifest.course.music.startswith("nes_")
+    assert required_roms(manifest, catalog) == (US_ROM,)
 
 
 def test_a_vanilla_course_needs_only_its_own_rom(catalog):

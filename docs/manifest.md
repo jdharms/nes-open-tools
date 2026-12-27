@@ -221,8 +221,8 @@ course's own holes whatever their `default_pool` and tags (below).
 
 `constraints` is a list of course rules (`golf/randomizer/rules.py`), each a JSON object
 with a `rule` name and that rule's arguments: exactly one course mode, at most one
-expert cap and at most one new-hole minimum, neither of which a vanilla course takes
-(ADR 0025, ADR 0042). The default is a standard
+expert cap and at most one new-hole minimum, neither of which `vanilla_course` or
+`french_vanilla` takes (ADR 0025, ADR 0042, ADR 0054). The default is a standard
 course with a cap of 1, `[{"rule": "standard"}, {"rule": "expert_cap", "per_nine": 1}]`.
 A list without `expert_cap` has no cap. The family rule alone is held to beside them.
 
@@ -232,6 +232,7 @@ A list without `expert_cap` has no cap. The family rule alone is held to beside 
 | `{"rule": "natural_par"}` | Par 68 to 76, rolled per seed; no two par 3s or par 5s in a row, no par 3 on the 18th |
 | `{"rule": "executive"}` | Par 3s and two to six par 4s, rolled per seed, the par 4s split between the nines; no par 5s |
 | `{"rule": "par_3"}` | Eighteen par 3s |
+| `{"rule": "french_vanilla"}` | NES Open's three courses mixed, each hole at its own number (ADR 0054): the pars of `standard`, but two par 3s or two par 5s may meet; at most seven holes from one course and never three in a row from one |
 | `{"rule": "vanilla_course", "course": "jp_uk"}` | A vanilla course's holes, or a community course's (`georgia_pines`), each at its own number, whatever curation says of them (ADR 0052) |
 | `{"rule": "expert_cap", "per_nine": 1}` | At most so many expert holes on each nine (below) |
 | `{"rule": "new_min", "per_nine": 2}` | At least so many new holes on each nine (below) |
@@ -516,6 +517,7 @@ golf-randomize generate --seed demo -o demo.json
 golf-randomize generate --seed demo --date 2026-10-31
 golf-randomize generate --mode natural_par --sources nes_open_us --music nes_uk --mercy-point none
 golf-randomize generate --mode vanilla_course --course jp_uk --mirror-chance 50
+golf-randomize generate --mode french_vanilla --sources nes_open_us
 golf-randomize generate --experts-per-nine 0
 golf-randomize generate --no-expert-cap
 golf-randomize generate --wind-speed storm_rolling_in --wind-direction out_and_back
