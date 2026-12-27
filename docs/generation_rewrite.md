@@ -21,6 +21,7 @@ ADR 0025 adopted the model and cut the spike down to what the site's course mode
   per seed before the search. `count`, `compare` and `limit` stay as what the modes are
   written in, with `par_counts`, `balanced_nines`, `no_consecutive` and `slot`.
   `settings.par` and `layout.py` are gone with par 70 and 71.
+  ADR 0054 later added a sixth mode, `french_vanilla`.
 - **Removed:** `sum`, `step`, `gap`, `weight`, `total_par`, `highest`, `lowest`,
   `exclude`, `require` and `pin`; the selector fields and numbers only they read; the
   solver's sums, steps and gaps; the 35 requests in `data/presets/`; and the

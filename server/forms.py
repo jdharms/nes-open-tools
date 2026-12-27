@@ -51,7 +51,7 @@ from golf.randomizer.manifest import (
 from golf.randomizer.music import RANDOM, TRACKS
 from golf.randomizer.request import resolve
 from golf.randomizer.roms import vanilla_rom
-from golf.randomizer.rules import MODES
+from golf.randomizer.rules import FRENCH_VANILLA, MODES, OWN_HOLES_MODES
 from golf.randomizer.wind import DIRECTION_PROFILES, SPEED_PROFILES
 
 VANILLA_COURSE = "vanilla_course"
@@ -237,7 +237,9 @@ def request_from_state(state: FormState) -> dict:
     vanilla = state.mode == VANILLA_COURSE
     if vanilla and state.course not in COURSE_CHOICES:
         raise FormError(INVALID, field="course")
-    if not vanilla and not state.sources:
+    # these modes name their own holes, so the sources, cap and new holes go unread
+    own_holes = state.mode in OWN_HOLES_MODES
+    if not own_holes and not state.sources:
         raise FormError(NO_SOURCES)
     if not state.sources <= set(SOURCES):
         raise FormError(INVALID, field="sources")
@@ -271,6 +273,9 @@ def request_from_state(state: FormState) -> dict:
         mode = {"rule": VANILLA_COURSE, "course": state.course}
         constraints = mode_rules(mode, None)
         sources = [TRACKS[state.course].rom]
+    elif state.mode == FRENCH_VANILLA:
+        constraints = mode_rules(FRENCH_VANILLA, None)
+        sources = [US_ROM]
     else:
         constraints = mode_rules(state.mode, DRAW_RULE_CHOICES[state.draw_rule])
         sources = [source for source in SOURCES if source in state.sources]
@@ -291,10 +296,10 @@ def request_from_state(state: FormState) -> dict:
             else [club.label for club in sorted(required)],
         },
     }
-    if not vanilla and state.mode in SHORT_MODES:
+    if state.mode in SHORT_MODES:
         # par 3s beyond the vanilla ones are the forward tees of longer holes
         request["include"] = [DERIVED]
-    if not vanilla and COMMUNITY in state.sources and state.new_min:
+    if not own_holes and COMMUNITY in state.sources and state.new_min:
         request["constraints"].append({"rule": "new_min", "per_nine": NEW_MIN_PER_NINE})
     return request
 

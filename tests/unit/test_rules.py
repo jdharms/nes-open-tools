@@ -43,10 +43,12 @@ EXAMPLES = {
     "distinct_families": {"rule": "distinct_families"},
     "slot": {"rule": "slot", "hole": [9, 18], "where": {"par": 5}},
     "vanilla_course": {"rule": "vanilla_course", "course": "jp_uk"},
+    "french_vanilla": {"rule": "french_vanilla"},
 }
 GENERAL = {"count", "compare", "limit"}
-#: the rules a seed's settings may hold (ADR 0025)
+#: the rules a seed's settings may hold (ADR 0025, ADR 0054)
 PUBLIC = {
+    "french_vanilla",
     "standard",
     "natural_par",
     "executive",
@@ -119,6 +121,7 @@ def test_only_the_modes_the_expert_cap_and_the_new_minimum_are_public():
         ({"rule": "limit", "per": "family", "max": 0}, "1 or more"),
         ({"rule": "par_3", "par": 3}, "unknown"),
         ({"rule": "vanilla_course", "course": "nes_us", "holes": "front"}, "unknown"),
+        ({"rule": "french_vanilla", "course": "nes_us"}, "unknown"),
         ({"rule": "no_consecutive"}, "pars or where"),
         ({"rule": "expert_cap", "per_nine": 10}, "per_nine"),
         ({"rule": "new_min", "per_nine": 0}, "per_nine"),
@@ -297,10 +300,17 @@ def test_executive_draws_two_to_six_par_fours_and_no_fives():
     assert min(fours.values()) > 60
 
 
-def test_a_new_minimum_goes_once_beside_any_mode_but_a_vanilla_course():
+def test_a_new_minimum_goes_once_beside_a_mode_that_draws_from_the_pool():
     minimum = EXAMPLES["new_min"]
     check_public(parse_rules([EXAMPLES["standard"], minimum]))
     with pytest.raises(RuleError, match="at most one new_min"):
         check_public(parse_rules([EXAMPLES["standard"], minimum, minimum]))
-    with pytest.raises(RuleError, match="plays its own holes"):
-        check_public(parse_rules([EXAMPLES["vanilla_course"], minimum]))
+    for mode in ("vanilla_course", "french_vanilla"):
+        with pytest.raises(RuleError, match=f"{mode} plays its own holes"):
+            check_public(parse_rules([EXAMPLES[mode], minimum]))
+
+
+@pytest.mark.parametrize("mode", ["vanilla_course", "french_vanilla"])
+def test_a_mode_with_its_own_holes_takes_no_cap(mode):
+    with pytest.raises(RuleError, match=f"{mode} plays its own holes and takes no cap"):
+        check_public(parse_rules([EXAMPLES[mode], EXAMPLES["expert_cap"]]))

@@ -34,6 +34,7 @@
   {%- elif seed.mode == "natural_par" -%}{%- set mode = t_plain("seed.card.mode_natural_par") -%}
   {%- elif seed.mode == "executive" -%}{%- set mode = t_plain("seed.card.mode_executive") -%}
   {%- elif seed.mode == "par_3" -%}{%- set mode = t_plain("seed.card.mode_par_3") -%}
+  {%- elif seed.mode == "french_vanilla" -%}{%- set mode = t_plain("seed.card.mode_french_vanilla") -%}
   {%- elif seed.mode == "vanilla_course" and seed.mode_course and seed.mode_course.course -%}
     {%- set mode = t_plain("seed.card.mode_vanilla_course", course=seed.mode_course.course, rom=seed.mode_course.rom_title) -%}
   {%- elif seed.mode == "vanilla_course" and seed.mode_course -%}{%- set mode = seed.mode_course.slug -%}
@@ -376,6 +377,7 @@
                     {% elif seed.mode == "natural_par" %}{{ t("seed.details.mode_natural_par") }}
                     {% elif seed.mode == "executive" %}{{ t("seed.details.mode_executive") }}
                     {% elif seed.mode == "par_3" %}{{ t("seed.details.mode_par_3") }}
+                    {% elif seed.mode == "french_vanilla" %}{{ t("seed.details.mode_french_vanilla") }}
                     {% elif seed.mode == "vanilla_course" and seed.mode_course and seed.mode_course.course %}{{ t("seed.details.mode_vanilla_course", course=seed.mode_course.course, rom=seed.mode_course.rom_title) }}
                     {% elif seed.mode == "vanilla_course" and seed.mode_course %}{{ seed.mode_course.slug }}
               {% else %}{{ seed.mode }}{% endif %}

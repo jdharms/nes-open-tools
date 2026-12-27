@@ -57,6 +57,7 @@ def test_the_generate_form_offers_every_setting_with_its_default(client):
         ("natural_par", ""),
         ("executive", ""),
         ("par_3", ""),
+        ("french_vanilla", ""),
         ("vanilla_course", ""),
     ]
     course = re.search(r'<select[^>]*name="course">(.*?)</select>', page, re.S)
@@ -80,7 +81,7 @@ def test_the_generate_form_offers_every_setting_with_its_default(client):
     assert 'name="allow_family_repeats"' in page
     assert re.search(r'<option value="random"\s+selected', page)
     assert page.count("<option ") == (
-        5 + 8 + 4 + 2 * 5 + 9 + len(SPEED_PROFILES) + len(DIRECTION_PROFILES)
+        6 + 8 + 4 + 2 * 5 + 9 + len(SPEED_PROFILES) + len(DIRECTION_PROFILES)
     )
     for name, profiles in [
         ("wind_speed", SPEED_PROFILES),

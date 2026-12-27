@@ -63,7 +63,7 @@ from golf.randomizer.manifest import (
 from golf.randomizer.music import RANDOM, TRACKS
 from golf.randomizer.pool import build_pool
 from golf.randomizer.request import is_weighted, load_request, resolve
-from golf.randomizer.rules import MODES, RULES, Rule, is_rolled
+from golf.randomizer.rules import MODES, OWN_HOLES_MODES, RULES, Rule, is_rolled
 from golf.randomizer.survey import report, survey_settings, uniform
 from golf.randomizer.wind import DIRECTION_PROFILES, SPEED_PROFILES, compass
 
@@ -75,6 +75,7 @@ examples:
   golf-randomize generate --seed demo --date 2026-10-31
   golf-randomize generate --mode natural_par --sources nes_open_us --music nes_uk --mercy-point none
   golf-randomize generate --mode vanilla_course --course jp_uk
+  golf-randomize generate --mode french_vanilla --sources nes_open_us
   golf-randomize generate --experts-per-nine 0
   golf-randomize generate --no-expert-cap
   golf-randomize generate --wind-speed storm_rolling_in --wind-direction out_and_back
@@ -106,15 +107,18 @@ def mercy_point(text: str) -> int | None:
 
 def constraints_from_args(args: argparse.Namespace) -> tuple[Rule, ...]:
     """`--mode` and `--course`, with `--experts-per-nine` or `--no-expert-cap`: a
-    course of that mode under that cap. A vanilla course takes no cap."""
+    course of that mode under that cap. A mode that names its own holes takes no cap."""
     if args.no_expert_cap and args.experts_per_nine is not None:
         raise ManifestError("--experts-per-nine does not apply with --no-expert-cap")
     if (args.mode == VANILLA_COURSE) != (args.course is not None):
         raise ManifestError("--course names the course of --mode vanilla_course")
-    if args.mode == VANILLA_COURSE:
+    if args.mode in OWN_HOLES_MODES:
         if args.experts_per_nine is not None:
-            raise ManifestError("a vanilla course takes no --experts-per-nine")
-        return mode_rules({"rule": VANILLA_COURSE, "course": args.course}, None)
+            raise ManifestError(f"--mode {args.mode} takes no --experts-per-nine")
+        mode = {"rule": args.mode}
+        if args.mode == VANILLA_COURSE:
+            mode["course"] = args.course
+        return mode_rules(mode, None)
     cap = (
         None
         if args.no_expert_cap

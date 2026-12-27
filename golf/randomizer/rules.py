@@ -8,8 +8,8 @@ and expands each rule into the few general ones; `golf/randomizer/compose.py` tu
 into a problem for `golf/randomizer/solver.py`, against a pool.
 
 **Public rules** are the ones a seed's settings, and so a request, may hold: one course
-mode, at most one expert cap (ADR 0025) and at most one new-hole minimum (ADR 0042).
-The rest are building blocks the public rules expand into, and generation's own family
+mode (ADR 0025, ADR 0054), at most one expert cap and at most one new-hole minimum
+(ADR 0042). The rest are building blocks the public rules expand into, and generation's own family
 rule.
 
 **Rolled rules** (`natural_par`, `executive`) stand for a mix of pars that generation
@@ -52,10 +52,27 @@ NATURAL_PARS = range(68, 77)
 #: `executive`: the numbers of par 4s, each as likely as another; the rest are par 3s
 EXECUTIVE_FOURS = range(2, 7)
 #: the rules that each make a course of one shape; settings name exactly one
-MODES = ("standard", "natural_par", "executive", "par_3", "vanilla_course")
+MODES = (
+    "standard",
+    "natural_par",
+    "executive",
+    "par_3",
+    "french_vanilla",
+    "vanilla_course",
+)
 #: the mode that plays one course's holes, each at its own number: a vanilla course or a
 #: community course. It plays the course whole, whatever curation says (ADR 0052)
 VANILLA_COURSE = "vanilla_course"
+#: the mode that mixes NES Open's three courses, each hole at its own number (ADR 0054)
+FRENCH_VANILLA = "french_vanilla"
+#: the modes whose holes are vanilla ones named by the rule itself, which so take neither
+#: an expert cap nor a new-hole minimum
+OWN_HOLES_MODES = frozenset({FRENCH_VANILLA, VANILLA_COURSE})
+#: `french_vanilla`: the courses it mixes, the most holes one of them gives, and the
+#: longest run of holes from one course, or of par 3s or par 5s
+FRENCH_VANILLA_COURSES = ("nes_us", "nes_japan", "nes_uk")
+FRENCH_VANILLA_MAX = 7
+FRENCH_VANILLA_RUN = 2
 
 #: what `limit` can group holes by
 KEYS = ("family",)
@@ -509,6 +526,41 @@ def _vanilla_course(data: Mapping) -> list[dict]:
     ]
 
 
+@_register(
+    FRENCH_VANILLA,
+    "NES Open's three courses mixed, each hole at its own number",
+    expand=True,
+    public=True,
+)
+def _french_vanilla(data: Mapping) -> list[dict]:
+    """A par 72 with the pars of `standard`, at most seven holes from one course and
+    never three in a row from one. Two par 3s or two par 5s may meet, which `standard`
+    does not allow: keeping them apart made some holes three times as likely as others,
+    since each slot has only three holes to choose from (ADR 0054)."""
+    _fields(data, FRENCH_VANILLA, ())
+    rules = [
+        _counts(STANDARD_COUNTS),
+        {"rule": "balanced_nines"},
+        {"rule": "no_consecutive", "pars": [3, 5], "run": FRENCH_VANILLA_RUN},
+        {
+            "rule": "slot",
+            "hole": list(range(1, HOLES + 1)),
+            "where": {
+                "course": list(FRENCH_VANILLA_COURSES),
+                "kind": "vanilla",
+                "original_hole": SLOT,
+            },
+        },
+    ]
+    for course in FRENCH_VANILLA_COURSES:
+        where = {"course": course}
+        rules += [
+            {"rule": "count", "where": where, "max": FRENCH_VANILLA_MAX},
+            {"rule": "no_consecutive", "where": where, "run": FRENCH_VANILLA_RUN},
+        ]
+    return rules
+
+
 def check_rule(data: object) -> None:
     if not isinstance(data, dict) or not isinstance(data.get("rule"), str):
         raise RuleError(f'a rule is an object with a "rule" name, got {data!r}')
@@ -568,8 +620,8 @@ def parse_rules(data: object, what: str = "constraints") -> tuple[Rule, ...]:
 def check_public(rules: Sequence[Rule]) -> None:
     """Refuse rules a seed's settings may not hold (ADR 0025, ADR 0042): anything but a
     mode, an expert cap and a new-hole minimum, a list without exactly one mode, more
-    than one cap or minimum, or a vanilla course with either, since it plays its own
-    holes."""
+    than one cap or minimum, or either beside a mode that names its own holes
+    (`OWN_HOLES_MODES`)."""
     public = sorted(name for name, kind in RULES.items() if kind.public)
     for rule in rules:
         if not RULES[rule.name].public:
@@ -586,12 +638,13 @@ def check_public(rules: Sequence[Rule]) -> None:
         )
     if names.count("expert_cap") > 1:
         raise RuleError("the rules hold at most one expert_cap")
-    if modes == ["vanilla_course"] and "expert_cap" in names:
-        raise RuleError("a vanilla course has its own expert holes and takes no cap")
+    own_holes = modes[0] in OWN_HOLES_MODES
+    if own_holes and "expert_cap" in names:
+        raise RuleError(f"{modes[0]} plays its own holes and takes no cap")
     if names.count(NEW_MIN) > 1:
         raise RuleError(f"the rules hold at most one {NEW_MIN}")
-    if modes == ["vanilla_course"] and NEW_MIN in names:
-        raise RuleError(f"a vanilla course plays its own holes and takes no {NEW_MIN}")
+    if own_holes and NEW_MIN in names:
+        raise RuleError(f"{modes[0]} plays its own holes and takes no {NEW_MIN}")
 
 
 def is_rolled(rule: Rule) -> bool:

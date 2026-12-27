@@ -110,6 +110,7 @@ def test_the_seed_page_shows_the_expert_cap_it_was_generated_under(
         ("natural_par", "seed.details.mode_natural_par"),
         ("executive", "seed.details.mode_executive"),
         ("par_3", "seed.details.mode_par_3"),
+        ("french_vanilla", "seed.details.mode_french_vanilla"),
     ],
 )
 def test_the_seed_page_shows_its_mode_in_place_of_a_par(unwritten_client, mode, key):
